@@ -1,29 +1,16 @@
-<!--
-OVERVIEW.md is required to list your plugin in the registry. Keep it beside
-paseo-plugin.json in your repository at the pinned commit and in your npm package.
-Replace this comment with useful facts before publishing.
+Mosaic GenUI makes agent replies render as interactive UI instead of markdown. A comparison becomes option cards with a chart, a plan becomes steps, and a question that needs your input becomes a form. Pressing a button, choice or form submit sends its text to the agent as your next message.
 
-This overview is for people choosing a plugin in Paseo, on the plugin page under
-its install command. README assumes a GitHub audience and includes technical
-details, installation instructions, and badges. Long, AI-generated READMEs leave
-people reading past that material to understand what the plugin does.
+## How it works
 
-Write these parts in order, including only what helps someone decide to install:
+The plugin adds instructions to the system prompt of every agent that is opened while it is enabled. The instructions describe 52 components and tell the model to use them only when the content has that shape, so short answers stay plain text. In the app, a reply that contains a component tag is drawn in a sandboxed frame with no network access. Replies without tags are left to Paseo's normal renderer.
 
-1. Describe what your plugin is and does in plain terms first.
-2. Explain how it works only when it is not obvious.
-3. Explain setup when needed: settings, accounts, tokens, providers, tools, or
-   other plugins. Include applicable daemon version and operating system
-   requirements. Setup guidance is allowed; installation instructions are not.
-4. Explain capabilities and settings worth understanding, what each option does,
-   what the plugin reads or sends and where, permissions, and known limits.
+## Setup
 
-Length follows complexity; a theme needs one paragraph. Choose headings only
-when they help. Use sentence case and plain factual language, with no em dashes.
-Omit installation commands, badges, changelog, contributing or license sections,
-marketing, and unsupported claims. Avoid implementation filler such as empty
-cleanup functions, theme-token field lists, or lists of absent features.
+Requires Paseo 0.21.1 or later. No accounts, tokens or settings. The app asks you to allow the plugin once for each host. Agents that were already open when you installed the plugin do not get the instructions, so start a new agent.
 
-To translate the overview, add a whole copy beside this file named for the
-language, such as OVERVIEW.zh-CN.md. Readers in that language see it instead.
--->
+## What to know
+
+- The instructions add about 16,000 characters to each agent's system prompt.
+- They apply to every agent except background agents. There is no per-workspace switch.
+- Rendering and button clicks were verified with Claude agents in the web app, and rendering in the macOS desktop app. Other providers and the mobile apps were not tested.
+- The plugin sends nothing outside Paseo. It reads the text of assistant messages to detect component tags and sends a message to the agent only when you press a rendered control.
