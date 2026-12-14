@@ -1,0 +1,3 @@
+/* Base rules Mosaic keeps on body; inside the frame they belong on the GenUI root. */
+html, body { margin: 0; background: transparent; }
+.genui { font-family: var(--font); color: var(--text); -webkit-font-smoothing: antialiased; }

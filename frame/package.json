@@ -1,0 +1,8 @@
+{
+  "name": "mosaic-genui-frame",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "node build.mjs" },
+  "dependencies": { "highlight.js": "^11.11.1", "react": "^19.2.0", "react-dom": "^19.2.0" },
+  "devDependencies": { "esbuild": "^0.25.0" }
+}
