@@ -833,7 +833,6 @@ Happy birthday, Sam! Hope the day is as good as your taste in friends. Dinner is
     },
   ],
 
-  // ── Code ──────────────────────────────────────────────────────────────────
   Code: [
     {
       label: "default",

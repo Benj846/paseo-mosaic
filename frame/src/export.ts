@@ -1,10 +1,7 @@
 // @ts-nocheck -- ported from Mosaic, which is not built with noUncheckedIndexedAccess; strict typing is a follow-up.
 /**
- * Export: one reply as a single HTML file that opens in any browser, with
- * nothing to install and nothing to fetch. The file is a snapshot of what is on
- * screen: styles are inlined, charts and tables are as drawn, and Canvas
- * frames keep working because their document travels in the page. What needs
- * the app (sending a message, switching a tab) is shown but does nothing.
+ * Export: one reply as a single HTML file with its styles inlined, a snapshot of what is on screen.
+ * Canvas frames keep working; what needs the app (sending a message, switching a tab) does nothing.
  */
 
 export const EXPORT_NOTICE =

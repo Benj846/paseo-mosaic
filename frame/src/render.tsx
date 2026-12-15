@@ -32,11 +32,8 @@ function pinnable(props: Record<string, unknown>): Record<string, unknown> {
 }
 
 /**
- * One component of a reply, as it stands now: its own props, then what later
- * Updates changed, then what the last refresh returned, then Updates written
- * after that refresh. A component the
- * project defined is drawn from its template; one with a `source` carries a
- * Refresh and Pin bar.
+ * One component of a reply as it stands now: its props, then later Updates, then the last refresh,
+ * then Updates written after it. A project's own component is drawn from its template.
  */
 function Element({ node }: { node: ElementNode }) {
   const g = useGenUI();
@@ -50,6 +47,7 @@ function Element({ node }: { node: ElementNode }) {
   const refreshed = live?.props;
   const later = id && refreshed ? live?.later?.[id] : undefined;
 
+  // oxlint-disable-next-line t3code/no-manual-memo -- kept as written: it runs per streamed token and was checked in the app
   const shown = useMemo<ElementNode>(() => {
     if (!patch && !refreshed) return node;
     const props = { ...node.props, ...patch, ...refreshed, ...later };
@@ -97,10 +95,12 @@ export function renderNodes(nodes: UINode[]): ReactNode[] {
   const out: ReactNode[] = [];
   nodes.forEach((node, i) => {
     if (node.type === "text") {
+      // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
       if (node.value.trim()) out.push(<Prose key={i} text={dedent(node.value)} />);
       return;
     }
     out.push(
+      // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
       <Boundary key={i} name={node.name}>
         <Element node={node} />
       </Boundary>,
@@ -123,7 +123,9 @@ export const GenUI = memo(function GenUI({
 }) {
   const { custom } = useGenUI();
   // The names change when the reader approves a component, so a reply written before then is read again.
+  // oxlint-disable-next-line t3code/no-manual-memo -- kept as written: it runs per streamed token and was checked in the app
   const names = useMemo(() => new Set(Object.keys(custom ?? {})), [custom]);
+  // oxlint-disable-next-line t3code/no-manual-memo -- kept as written: it runs per streamed token and was checked in the app
   const nodes = useMemo(() => parseGenUI(source, !streaming, names), [source, streaming, names]);
   return (
     <div className="genui g-flow">

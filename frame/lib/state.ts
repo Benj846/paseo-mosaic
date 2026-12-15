@@ -128,11 +128,9 @@ export function commandKey(command: string): string {
 const folder = (path: string) => path.replace(/(.)\/+$/, "$1");
 
 /**
- * Every command a finished call is known to have run: the whole line, and the parts of a plain
- * `a && b` or `a; b`, since agents often look around and run the script in one call. Anything that
- * could hide a part or skip it (a substitution, a heredoc, `||`, a loop) leaves only the whole line,
- * and so does what follows a part that changes the shell, such as `cd`; a `cd` to `cwd`, where the
- * command would run anyway, is passed over.
+ * Every command a finished call ran: the whole line, plus the parts of a plain `a && b` or `a; b`.
+ * Anything that could hide or skip a part (substitution, heredoc, `||`, a loop) leaves only the
+ * whole line, and so does what follows a shell-changing part such as `cd`, unless it is `cd cwd`.
  */
 export function commandKeys(command: string, cwd?: string): string[] {
   const keys = [commandKey(command)];

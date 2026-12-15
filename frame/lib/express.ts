@@ -1,27 +1,13 @@
 /**
- * Express mode: the same catalog, described and written with fewer tokens.
- *
- * Two ideas, both borrowed from A2UI Express:
- *
- * 1. The prompt lists each component as a one-line signature plus one line of
- *    guidance, instead of a worked example and a paragraph.
- * 2. Lists of records are written as positional rows, so the model does not
- *    repeat every key on every row: ["Rent", 1450, "Needs"] instead of
- *    {"label":"Rent","amount":1450,"group":"Needs"}. The parser turns rows back
- *    into records using the field order declared here, so renderers never see
- *    the difference. The keyed form keeps working.
+ * Express mode: the same catalog described with fewer tokens, as one-line signatures and lists of
+ * records written as positional rows (the idea comes from A2UI Express).
  */
 
 // ── Row specs ───────────────────────────────────────────────────────────────
 
 /**
- * Field order for each list-of-records prop, keyed by component then by prop
- * path ("days.stops" is the `stops` field of each row of `days`).
- *
- * Fields before "+" are positional; "?" marks one that may be left off the end
- * (or skipped with null). Fields after "+" are rare, so they are only ever
- * written by name, in an object at the end of the row. A ":a|b" suffix lists
- * the allowed values and is shown to the model verbatim.
+ * Field order of each list-of-records prop, by component then prop path ("days.stops" is the
+ * `stops` of each row of `days`). "?" ends a field that may be left off; fields after "+" are named.
  */
 export const ROWS: Record<string, Record<string, string>> = {
   Timeline: { items: "time title detail? tone?" },
@@ -444,7 +430,6 @@ export const EXPRESS: Record<string, ExpressEntry> = {
     brief: 'Tables or types with their fields. ref is "table.column" and draws the relation.',
   },
 
-  // Code
   Code: {
     sig: "lang file lines! start=1 highlight=[line numbers] wrap! >code, literal",
     brief: "Any code or config longer than a few words. highlight the lines you are discussing.",

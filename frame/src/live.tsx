@@ -1,10 +1,6 @@
 /**
- * The bar under a component that has a `source` command: refresh it with
- * current values, or pin it to the board.
- *
- * Refreshing runs a shell command on this machine, so the first time a given
- * command is run from here the reader sees it and says yes. The server checks
- * it again: it only runs commands the agent has already run in that thread.
+ * The bar under a component with a `source` command: Refresh and Pin. The first run of a command
+ * from here is shown to the reader; the server still runs only commands the agent ran in the thread.
  */
 
 import { useState } from "react";
@@ -71,6 +67,7 @@ export function LiveBar({
           className="g-btn g-btn-ghost"
           onClick={refresh}
           disabled={live.busy}
+          // oxlint-disable-next-line t3code/no-native-title-tooltip -- short hint on a button; exported replies have no tooltip provider
           title="Run the command again and update this with its output"
         >
           {live.busy ? <i className="g-spinner" /> : "↻"} Refresh
@@ -80,6 +77,7 @@ export function LiveBar({
             type="button"
             className="g-btn g-btn-ghost"
             onClick={() => live.pin(what)}
+            // oxlint-disable-next-line t3code/no-native-title-tooltip -- short hint on a button; exported replies have no tooltip provider
             title={live.pinned ? "Open the board" : "Keep this on the board"}
           >
             {live.pinned ? "▣ Pinned" : "▢ Pin"}

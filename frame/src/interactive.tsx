@@ -67,6 +67,7 @@ export function Choices({ node }: { node: ElementNode }) {
           if (variant === "chips") {
             return (
               <button
+                // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
                 key={i}
                 type="button"
                 className={`g-chip${on ? " is-on" : ""}`}
@@ -81,6 +82,7 @@ export function Choices({ node }: { node: ElementNode }) {
           }
           return (
             <button
+              // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
               key={i}
               type="button"
               className={`g-choice${on ? " is-on" : ""}`}
@@ -138,6 +140,7 @@ export function Actions({ node }: { node: ElementNode }) {
         );
         return (
           <button
+            // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
             key={i}
             type="button"
             className={`g-btn g-btn-${variant}${sent === i ? " is-sent" : ""}`}
@@ -242,6 +245,7 @@ export function Form({ node }: { node: ElementNode }) {
     {},
     (raw) => asRecord(raw) as Record<string, FieldValue> | undefined,
     (v) =>
+      // oxlint-disable-next-line react/immutability -- forward reference inside a function that runs after render
       `${str(node.props.title) || "form"}: ${fields.map((f, i) => `${str(f.props.label) || nameOf(f, i)}=${describeValue(v[nameOf(f, i)] ?? initialValue(f))}`).join(", ")}`,
   );
   const [sent, setSent] = useState(false);

@@ -34,8 +34,10 @@ export function usePersisted<T>(
   const pending = useRef<{ value: T } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latest = useRef({ id, component, setUI, summarize });
+  // oxlint-disable-next-line react/refs -- latest-value ref read by the debounced flush
   latest.current = { id, component, setUI, summarize };
 
+  // oxlint-disable-next-line t3code/no-manual-memo -- kept as written: it runs per streamed token and was checked in the app
   const flush = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
@@ -45,8 +47,10 @@ export function usePersisted<T>(
     if (p && id && setUI) setUI(id, p.value, summarize(p.value), component);
   }, []);
 
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- pairs with something outside React: a listener, a timer or the start of a turn
   useEffect(() => flush, [flush]); // leaving the page with a change still waiting must not lose it
 
+  // oxlint-disable-next-line t3code/no-manual-memo -- kept as written: it runs per streamed token and was checked in the app
   const set = useCallback(
     (next: T) => {
       setOwn({ value: next });

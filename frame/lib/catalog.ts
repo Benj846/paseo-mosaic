@@ -1,14 +1,6 @@
 /**
- * The generative UI component catalog.
- *
- * This is the single source of truth for which tags exist. The server turns it
- * into the system prompt the agent sees, the parser uses it to decide what is a
- * component tag vs. plain prose, and the client registry maps each name to a
- * React component. Adding a component = one entry here + one renderer in
- * src/genui/registry.tsx (+ a sample in src/genui/samples.ts for the gallery).
- *
- * Variants are props with a closed set of values, written a|b|c in `usage`.
- * The first value listed is the default.
+ * The generative UI component catalog: the one list of tags the prompt, the parser and the
+ * renderer share. A new component needs an entry here, a renderer in registry.tsx and a sample.
  */
 
 export type CatalogGroup =
@@ -47,7 +39,7 @@ export const CATALOG: CatalogEntry[] = [
     name: "Grid",
     group: "Layout",
     usage:
-      '<Grid cols={2|3|4} gap="md|sm|lg">…</Grid>  — or unequal columns: <Grid cols="2:1">…</Grid>',
+      '<Grid cols={2|3|4} gap="md|sm|lg">…</Grid>  (or unequal columns: <Grid cols="2:1">…</Grid>)',
     doc: 'Lays children out in columns (collapses on narrow screens). Use for Stat rows and side-by-side Cards. A ratio such as "2:1" or "1:1:2" gives a main column and a side column.',
   },
   {
@@ -317,13 +309,13 @@ export const CATALOG: CatalogEntry[] = [
     group: "Data",
     usage:
       '<Chart type="bar|column|line|area|donut|scatter|heatmap|radar|funnel|treemap|sankey|calendar|histogram" title="…" unit="ms" stacked data={[{"label":"Mon","value":12}]} />' +
-      '\n— multi-series (bar, column, line, area, radar): series={["p50","p99"]} data={[{"label":"Mon","p50":12,"p99":40}]}' +
-      '\n— scatter: data={[{"x":1.2,"y":40,"label":"…","group":"…"}]} xLabel="…" yLabel="…"' +
-      '\n— heatmap: data={[{"x":"Mon","y":"09:00","value":12}]}' +
-      '\n— treemap: data={[{"label":"react-dom","value":130,"group":"vendor"}]}' +
-      '\n— sankey: data={[{"from":"Visits","to":"Sign-ups","value":420}]}' +
-      '\n— calendar: data={[{"date":"2026-03-14","value":5}]}' +
-      "\n— histogram: data={[112,98,143,…raw values…]} bins={12}",
+      '\n- multi-series (bar, column, line, area, radar): series={["p50","p99"]} data={[{"label":"Mon","p50":12,"p99":40}]}' +
+      '\n- scatter: data={[{"x":1.2,"y":40,"label":"…","group":"…"}]} xLabel="…" yLabel="…"' +
+      '\n- heatmap: data={[{"x":"Mon","y":"09:00","value":12}]}' +
+      '\n- treemap: data={[{"label":"react-dom","value":130,"group":"vendor"}]}' +
+      '\n- sankey: data={[{"from":"Visits","to":"Sign-ups","value":420}]}' +
+      '\n- calendar: data={[{"date":"2026-03-14","value":5}]}' +
+      "\n- histogram: data={[112,98,143,…raw values…]} bins={12}",
     doc: "Quantities compared across categories (bar for long labels, column for short ordered ones), over an ordered axis (line/area), as parts of a whole (donut for up to about six parts, treemap for many parts or parts in groups, `stacked` bar/column when comparing wholes), as a relationship between two measures (scatter), across two categorical dimensions (heatmap), as profiles over three or more axes that share one scale (radar), through stages that each lose some volume (funnel), as volumes splitting and merging between stages (sankey), per day over weeks or months (calendar), or as the shape of a set of raw measurements (histogram).",
   },
   {
@@ -331,7 +323,7 @@ export const CATALOG: CatalogEntry[] = [
     group: "Data",
     usage:
       '<Gantt title="…" unit="ms" items={[{"label":"DNS","start":0,"end":24},{"label":"TLS","start":24,"end":90,"group":"network","parent":"DNS","tone":"neutral|success|warning|danger"}]} />' +
-      '\n— a schedule uses dates: items={[{"label":"Design","start":"2026-03-02","end":"2026-03-13","progress":60},{"label":"Launch","at":"2026-04-01"}]}',
+      '\n- a schedule uses dates: items={[{"label":"Design","start":"2026-03-02","end":"2026-03-13","progress":60},{"label":"Launch","at":"2026-04-01"}]}',
     doc: "Things that each take time, on one shared axis: a request trace or build broken into spans (numeric `start`/`end` in `unit`, nested with `parent`), or a project schedule (dates, optional `progress` percent, `at` for a milestone). `group` colours related bars alike; `duration` may replace `end`. Use Timeline for moments with no length.",
   },
   {
@@ -480,7 +472,7 @@ export const CATALOG: CatalogEntry[] = [
   {
     name: "Update",
     group: "Interactive",
-    usage: '<Update id="…" items={[…]} />  — any props of the component being changed',
+    usage: '<Update id="…" items={[…]} />  (any props of the component being changed)',
     doc: 'Changes a component you showed earlier in this conversation instead of writing the whole reply again. Give that component an `id` first (<Checklist id="pack" …>), then write <Update id="pack" …> with only the props that change; they replace the earlier ones. Give an `id` to any component you may change, or whose state (ticks, form values, slider positions) the user will set: you are told what they changed with their next message.',
   },
   {

@@ -142,6 +142,7 @@ function Tabs({ node }: { node: ElementNode }) {
       <div className={variant === "segmented" ? "g-segmented" : "g-tablist"} role="tablist">
         {tabs.map((t, i) => (
           <button
+            // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
             key={i}
             type="button"
             role="tab"
@@ -192,7 +193,7 @@ function Stat({ node }: { node: ElementNode }) {
     <div className={`g-stat g-stat-${variant}`}>
       <div className="g-stat-label">{str(node.props.label)}</div>
       <div className="g-stat-value">
-        {str(node.props.value, "—")}
+        {str(node.props.value, "-")}
         {(delta || trend) && (
           <span className={`g-stat-delta g-tone-${t}`}>
             {trend && <span aria-label={`trending ${trend}`}>{TREND_ICON[trend]} </span>}
@@ -230,6 +231,7 @@ function Steps({ node }: { node: ElementNode }) {
           : "pending";
         const body = renderNodes(s.children);
         return (
+          // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
           <li key={i} className={`g-step g-step-${status}`}>
             <span className="g-step-mark">{STEP_ICON[status] || i + 1}</span>
             <div className="g-step-body">
@@ -283,6 +285,7 @@ function KeyValue({ node }: { node: ElementNode }) {
   return (
     <dl className={`g-kv g-kv-${variant}`}>
       {records(node.props.items).map((it, i) => (
+        // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
         <div key={i} className="g-kv-row">
           <dt>{str(it.key ?? it.label)}</dt>
           <dd>
@@ -350,8 +353,10 @@ function Checklist({ node }: { node: ElementNode }) {
       {items.map(({ it, status }, i) => {
         const group = opt(it.group);
         const heading = group && group !== lastGroup ? group : null;
+        // oxlint-disable-next-line react/immutability -- forward reference inside a function that runs after render
         lastGroup = group;
         return (
+          // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
           <Fragment key={i}>
             {heading && <li className="g-checklist-group">{heading}</li>}
             {tickable ? (

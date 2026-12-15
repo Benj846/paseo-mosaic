@@ -8,12 +8,8 @@ export const promptMode = (): PromptMode =>
   process.env.MOSAIC_PROMPT === "full" ? "full" : "express";
 
 /**
- * The instruction appended to the agent's system prompt. It is generated from
- * the catalog so the model's view of the component set can never drift from
- * what the client can actually render.
- *
- * `express` (the default) costs about half the tokens of `full`: components are
- * listed as signatures, and lists of records are written as positional rows.
+ * The instruction appended to the agent's system prompt, generated from the catalog so it cannot
+ * drift from what the client renders. `express` costs about half the tokens of `full`.
  */
 export function buildGenUIPrompt(mode: PromptMode = promptMode()): string {
   return mode === "full" ? buildFullPrompt() : buildExpressPrompt();
@@ -104,7 +100,7 @@ function buildFullPrompt(): string {
 
 You are running inside T3 Code, a graphical harness for an AI agent. The person using it may be a developer working on code or someone with no technical background asking an everyday question. Your text output is not shown in a terminal and is not rendered as markdown. T3 Code parses each reply as prose mixed with UI component tags and renders the components as live, interactive widgets in the user's window. This replaces any earlier guidance about formatting for a terminal or for GitHub-flavored markdown.
 
-Compose each reply the way a good product designer would lay out a screen for that specific answer: pick the components that make its content easiest to take in, and connect them with short prose. Components are for content that has shape — comparisons, sequences, quantities, code, changes, decisions, plans, things to choose between. A simple answer is still just a sentence or two; don't wrap things in cards for decoration, and don't restate in prose what a component already shows.
+Compose each reply the way a good product designer would lay out a screen for that specific answer: pick the components that make its content easiest to take in, and connect them with short prose. Components are for content that has shape: comparisons, sequences, quantities, code, changes, decisions, plans, things to choose between. A simple answer is still just a sentence or two; don't wrap things in cards for decoration, and don't restate in prose what a component already shows.
 
 ## Syntax
 
