@@ -2,25 +2,28 @@
 /* ── Tokens ──────────────────────────────────────────────────────────────── */
 
 .genui {
-  /* Every colour is a light/dark pair. The system setting picks the side unless
-     the reader chose one, which sets data-theme on the root element. */
-  color-scheme: light dark;
-  --bg: light-dark(#f6f6f3, #0e0f12);
-  --surface: light-dark(#ffffff, #16181d);
-  --surface-2: light-dark(#f1f1ed, #1d2027);
-  --surface-3: light-dark(#e7e7e2, #262a33);
-  --border: light-dark(#e2e2dc, #272b35);
-  --border-strong: light-dark(#c9c9c2, #3a404d);
-  --text: light-dark(#1a1b1e, #e8eaef);
-  --muted: light-dark(#61666f, #979eae);
-  --faint: light-dark(#8d929b, #666d7c);
-  --accent: light-dark(#3d57d6, #8ea2ff);
-  --accent-ink: light-dark(#ffffff, #0d1020);
+  /* Float: neutrals and the accent come from T3 Code's own theme variables, so the widgets
+     follow whichever theme (light, dark or a custom one) the app is showing. color-scheme is
+     inherited from T3's root for the same reason. Status and chart colours stay light/dark
+     pairs; they pick their side from that inherited scheme.
+     Do not alias a name T3 also defines (--border, --success, --info, --warning): that would
+     reference itself. The neutrals below are therefore mixed from --foreground. */
+  --bg: var(--background);
+  --surface: var(--card);
+  --surface-2: color-mix(in srgb, var(--foreground) 4.5%, var(--background));
+  --surface-3: color-mix(in srgb, var(--foreground) 9%, var(--background));
+  --border: color-mix(in srgb, var(--foreground) 11%, var(--background));
+  --border-strong: color-mix(in srgb, var(--foreground) 22%, var(--background));
+  --text: var(--foreground);
+  --muted: var(--muted-foreground);
+  --faint: color-mix(in srgb, var(--muted-foreground) 80%, var(--background));
+  --accent: var(--primary);
+  --accent-ink: var(--primary-foreground);
   --success: light-dark(#1c8a4a, #46c078);
   --warning: light-dark(#a66a00, #e3ab3f);
   --danger: light-dark(#cf3b37, #f2706c);
   --info: light-dark(#1f73c9, #5fb0f7);
-  --code-bg: light-dark(#fafaf8, #111318);
+  --code-bg: color-mix(in srgb, var(--foreground) 3%, var(--background));
 
   /* Chart categorical slots: fixed order, validated for each surface. */
   --series-1: light-dark(#257de0, #338ced);
@@ -36,15 +39,9 @@
     -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue",
     sans-serif;
   --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
-  --radius: 10px;
-  --radius-sm: 7px;
+  --radius: 12px;
+  --radius-sm: 8px;
   --gap: 14px;
-}
-.genui[data-theme="light"] {
-  color-scheme: light;
-}
-.genui[data-theme="dark"] {
-  color-scheme: dark;
 }
 
 /* ── Base ────────────────────────────────────────────────────────────────── */
@@ -4421,4 +4418,249 @@ button.g-json-row:hover {
 .g-cell-image small {
   color: var(--faint);
   font-size: 11.5px;
+}
+
+/* ── Float ───────────────────────────────────────────────────────────────────
+   One layer on top of the component styles above: fewer boxes, softer corners, pill buttons,
+   choices as hairline rows, and a single accent for anything you can press. Kept in one place
+   so the look can be reviewed (or reverted) without touching the component rules. */
+
+/* Cards: outline only, no fill. Toned cards become a soft tinted surface with no border. */
+.g-card {
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: transparent;
+}
+.g-card-info,
+.g-card-success,
+.g-card-warning,
+.g-card-danger {
+  border-color: transparent;
+}
+.g-card-info {
+  background: color-mix(in srgb, var(--info) 7%, var(--bg));
+}
+.g-card-success {
+  background: color-mix(in srgb, var(--success) 7%, var(--bg));
+}
+.g-card-warning {
+  background: color-mix(in srgb, var(--warning) 8%, var(--bg));
+}
+.g-card-danger {
+  background: color-mix(in srgb, var(--danger) 7%, var(--bg));
+}
+.g-card-title {
+  font-weight: 650;
+}
+
+/* Callouts: a soft tint and no outline. */
+.g-callout {
+  border: 0;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--tone) 9%, var(--bg));
+}
+
+/* Stats: the number does the work, not a box around it. */
+.g-stat {
+  padding: 4px 2px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.g-stat-value {
+  font-size: 24px;
+  font-weight: 700;
+}
+
+/* Tables: hairlines only. */
+.g-table-wrap {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.g-table th {
+  padding-left: 2px;
+  padding-right: 14px;
+  background: transparent;
+  border-bottom-color: var(--border-strong);
+}
+.g-table td {
+  padding-left: 2px;
+  padding-right: 14px;
+}
+.g-table th:last-child,
+.g-table td:last-child {
+  padding-right: 2px;
+}
+
+/* Code, diff and terminal panels keep one border; the header takes the soft fill. */
+.g-panel {
+  border-radius: 12px;
+}
+.g-panel-head {
+  background: var(--surface-2);
+  border-bottom-color: var(--border);
+}
+
+/* Choices: hairline rows. Hover and selection tint the row instead of boxing it. */
+.g-choice-list {
+  gap: 0;
+}
+.g-choice {
+  padding: 11px 8px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+}
+.g-choice-list > .g-choice:last-child {
+  border-bottom: 0;
+}
+.g-choice:hover:not(:disabled) {
+  border-color: var(--border);
+  background: var(--surface-2);
+}
+.g-choice.is-on {
+  border-color: var(--border);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+}
+
+/* Buttons: pills. Primary is the one filled accent. */
+.g-btn {
+  padding: 7px 16px;
+  border-radius: 999px;
+}
+.g-field input[type="text"],
+.g-field input[type="number"],
+.g-field input[type="date"],
+.g-field textarea,
+.g-field select {
+  border-radius: 10px;
+}
+
+/* Images and charts follow the same corner. */
+.g-image img {
+  border-radius: 14px;
+}
+
+/* ── Live components, the board, proposals ───────────────────────────────── */
+
+.g-canvas-send {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+  font-size: 13px;
+}
+.g-canvas-send-label {
+  color: var(--muted);
+}
+.g-canvas-send-text {
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  quotes: none;
+}
+
+.g-update-note {
+  color: var(--muted);
+  font-size: 12px;
+}
+.g-update-note code {
+  font-family: var(--mono);
+}
+
+.g-live {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+}
+.g-live-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.g-live-time {
+  color: var(--muted);
+  font-size: 12px;
+}
+.g-live-error {
+  color: var(--danger);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.g-live-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  font-size: 13px;
+}
+.g-live-ask code {
+  flex: 1 1 100%;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--code-bg);
+  font-family: var(--mono);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.g-live-row > .g-btn:first-child {
+  margin-left: -14px;
+}
+.g-table-plain > .g-caption {
+  padding-inline: 2px;
+}
+
+.g-proposal-state {
+  margin-left: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.g-proposal-props {
+  display: block;
+  font-family: var(--mono);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.g-reply-tools {
+  margin-top: 8px;
+}
+.g-reply-tools .g-copy {
+  margin-left: -8px;
+}
+
+.g-board-pins {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
+  gap: var(--gap);
+  align-items: start;
+}
+.g-pin {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.g-pin-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+.g-pin-head .g-live-time {
+  overflow-wrap: anywhere;
 }

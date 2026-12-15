@@ -1,6 +1,8 @@
 import type { PluginClientContext } from "@getpaseo/plugin/client";
-import { GenUIFrame } from "./client/genui-frame";
+import { BoardScreen, BoardSidebarItem } from "./client/board-screen";
 import { hasGenUI } from "./client/detect";
+import { GenUIFrame } from "./client/genui-frame";
+import { connect } from "./client/store";
 import { GENUI_KIND, genuiMessageSchema } from "./shared/genui-message";
 
 export default function contribute(client: PluginClientContext) {
@@ -21,5 +23,7 @@ export default function contribute(client: PluginClientContext) {
     schema: genuiMessageSchema,
     Component: GenUIFrame,
   });
-  return () => {};
+  client.addScreen({ id: "board", title: "Board", Component: BoardScreen });
+  client.addSidebarHeaderItem({ id: "board", title: "Board", Component: BoardSidebarItem });
+  return connect(client);
 }

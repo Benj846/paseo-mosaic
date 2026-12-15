@@ -1019,6 +1019,30 @@ export async function refresh(): Promise<Token> {
       source: `<Confirm title="Force-push to fix/session-race?" confirm="Force-push" cancel="Don't push" send="Yes, force-push the rebased branch." cancelSend="Don't push; leave the branch as it is.">The remote branch has 2 commits that the rebase rewrote.</Confirm>`,
     },
   ],
+  Update: [
+    {
+      label: "change a checklist shown earlier",
+      source: `<Checklist id="pack" tickable items={[["Passport"], ["Sunscreen"], ["Towel"]]} />
+<Update id="pack" items={[["Passport"], ["Sunscreen"], ["Towel"], ["Snorkel", "todo", "rent on site"]]} />`,
+    },
+  ],
+  NewComponent: [
+    {
+      label: "a component waiting for approval",
+      source: `<NewComponent name="SeatMap" props="title seats=[name, status]" brief="Shows who is coming to an event, one seat each." example={{"title":"Workshop","seats":[["Kim","coming"],["Lee","unsure"]]}}>
+<b id="t"></b><div id="s" style="display:flex;gap:8px;margin-top:8px"></div>
+<script>
+t.textContent = props.title || "";
+for (const [name, status] of props.seats || []) {
+  const el = document.createElement("div");
+  el.textContent = name;
+  el.style.cssText = "padding:8px 12px;border-radius:8px;border:1px solid var(" + (status === "coming" ? "--success" : "--warning") + ")";
+  s.append(el);
+}
+</script>
+</NewComponent>`,
+    },
+  ],
   Form: [
     {
       label: "every field type, columns={2}",

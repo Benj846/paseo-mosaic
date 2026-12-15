@@ -42,6 +42,11 @@ import {
   Weather,
 } from "./everyday.tsx";
 import { Calculator, Flashcards, Quiz, Timer } from "./tools.tsx";
+import { UNNAMED } from "../lib/state.ts";
+import { useGenUI } from "./context.tsx";
+import { idOf, usePersisted } from "./persist.ts";
+import { NewComponent } from "./proposal.tsx";
+import { readTicks, tickKeys, type Ticks } from "./ticks.ts";
 import { elements, flag, list, oneOf, opt, records, str, tone } from "./util.ts";
 
 export type GenUIComponent = ComponentType<{ node: ElementNode }>;
@@ -297,17 +302,37 @@ const CHECK_ICON: Record<string, ReactNode> = {
   active: <i className="g-spinner" />,
 };
 
+/** Models forget the id. Ticks must still last, so such a list is known by its first item. */
+const unnamedChecklist = (first: string) => `${UNNAMED}"${first.slice(0, 45)}"`;
+
 function Checklist({ node }: { node: ElementNode }) {
   const tickable = flag(node.props.tickable);
   // Only the reader's own changes are kept, so items still streaming in keep the state the model gave them.
-  const [ticks, setTicks] = useState<Record<number, boolean>>({});
-  const items = records(node.props.items).map((it, i) => {
+  const rows = records(node.props.items);
+  const keys = tickKeys(rows.map((it) => str(it.label)));
+  const [ticks, setTicks] = usePersisted<Ticks>(
+    idOf(node.props) ??
+      (tickable && rows.length ? unnamedChecklist(str(rows[0].label)) : undefined),
+    "Checklist",
+    {},
+    (raw) => readTicks(raw, keys),
+    (t) => {
+      const done = (i: number, it: Record<string, unknown>) =>
+        t[keys[i]] ?? (it.status === "done" || flag(it.done));
+      const names = rows.flatMap((it, i) => (done(i, it) ? [str(it.label)] : []));
+      return `ticked ${names.length} of ${rows.length}${names.length ? `: ${names.join(", ")}` : ""}`;
+    },
+  );
+  const items = rows.map((it, i) => {
     const given = oneOf(
       it.status,
       ["todo", "done", "failed", "skipped", "active"] as const,
       flag(it.done) ? "done" : "todo",
     );
-    return { it, status: tickable ? ((ticks[i] ?? given === "done") ? "done" : "todo") : given };
+    return {
+      it,
+      status: tickable ? ((ticks[keys[i]] ?? given === "done") ? "done" : "todo") : given,
+    };
   });
   const text = (it: Record<string, unknown>) => (
     <span>
@@ -335,7 +360,7 @@ function Checklist({ node }: { node: ElementNode }) {
                   type="button"
                   className="g-tick"
                   aria-pressed={status === "done"}
-                  onClick={() => setTicks((prev) => ({ ...prev, [i]: status !== "done" }))}
+                  onClick={() => setTicks({ ...ticks, [keys[i]]: status !== "done" })}
                 >
                   <span className="g-check">{CHECK_ICON[status]}</span>
                   {text(it)}
@@ -571,6 +596,24 @@ const Canvas = ({ node }: { node: ElementNode }) => (
 /** Children that only make sense inside their parent render nothing on their own. */
 const Orphan = () => null;
 
+/** An Update changes an earlier component; this only tells the reader that it did. */
+const Update = ({ node }: { node: ElementNode }) => {
+  const { patches, ids } = useGenUI();
+  const id = str(node.props.id);
+  // Only known once the reply is finished; until then the Update is taken at its word.
+  if (patches?.[id] && ids && !ids.has(id))
+    return (
+      <div className="g-update-note">
+        Nothing here is called <code>{id}</code>, so this update changed nothing.
+      </div>
+    );
+  return (
+    <div className="g-update-note">
+      ↻ Updated <code>{id}</code>
+    </div>
+  );
+};
+
 export const REGISTRY: Record<string, GenUIComponent> = {
   // Layout
   Card,
@@ -640,4 +683,7 @@ export const REGISTRY: Record<string, GenUIComponent> = {
   Confirm,
   Form,
   Field: Orphan,
+  // Changes to what is already on screen
+  Update,
+  NewComponent,
 };

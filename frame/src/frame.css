@@ -1,3 +1,7 @@
 /* Base rules Mosaic keeps on body; inside the frame they belong on the GenUI root. */
 html, body { margin: 0; background: transparent; }
 .genui { font-family: var(--font); color: var(--text); -webkit-font-smoothing: antialiased; }
+/* The apps Mosaic runs in reset these; a bare page has the browser's own. */
+button, input, textarea, select { font: inherit; color: inherit; }
+/* Ticks and quiet buttons hang into the margin; client/mosaic-frame.tsx takes this room back. */
+body { padding: 0 14px; }

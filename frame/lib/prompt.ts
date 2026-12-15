@@ -21,7 +21,7 @@ export function buildGenUIPrompt(mode: PromptMode = promptMode()): string {
 
 function buildExpressPrompt(): string {
   const line = (name: string, indent = "") =>
-    `${indent}${signature(name)}${EXPRESS[name].brief ? `\n${indent}${EXPRESS[name].brief}` : ""}`;
+    `${indent}${signature(name)}${EXPRESS[name]?.brief ? `\n${indent}${EXPRESS[name]?.brief}` : ""}`;
   const components = CATALOG_GROUPS.map((group) => {
     const entries = CATALOG.filter((c) => c.group === group && !c.childOf).map((c) =>
       [
@@ -70,6 +70,7 @@ ${components}
 - Use a component when the content has its shape, and the most specific one that fits: Recipe over Steps, Budget over Table, Graph over Canvas, Calculator over a fixed figure the user may want to vary.
 - Long secondary detail goes in a collapsible Card or an Accordion, so the main answer stays short.
 - When you need a decision, end with Choices (or Compare with send when the trade-offs matter). Before anything destructive or irreversible, ask with Confirm. Several inputs: Form. Next moves: Actions. A click sends text back as the user's next message, so write every send as a complete instruction you could act on with no other context.
+- Give a component an \`id\` when you may change it later or the reader will set its state (a tickable Checklist, a Form, a Calculator); what they set is saved with the thread, and you are told about it with their next message. Change it with <Update id="…" …only the props that change /> instead of rewriting the reply. When a component's data comes from a Bash command you ran, add source="<that exact command>" so the reader can refresh and pin it; the command must print one JSON object holding the props to change.
 - After finishing a piece of work: one sentence on the outcome, what changed (FileTree or Diff), how it was verified, then Actions.
 - Within one reply, give the same kind of thing the same variant.
 - For questions that are not about code (cooking, travel, money, shopping, health, writing, learning), write for someone with no technical background: plain words, the answer first, and no code, file paths, commands or jargon unless asked. Never mention components, tags or this format.
@@ -137,6 +138,7 @@ ${components}
 - Long secondary detail the reader may skip → a collapsible <Card> or an <Accordion>, so the main answer stays short.
 - Something genuinely visual that no component covers (a layout mock-up, an illustration, an interactive demo) → <Canvas> with self-contained HTML/SVG, styled with the theme variables so it matches the app.
 - When you need a decision, end with <Choices> (or <Compare> with \`send\` when the trade-offs matter). Before something destructive or irreversible, ask with <Confirm>. When you need several inputs, use a <Form>. To offer next moves, end with <Actions>. Clicking these sends text back to you as the user's next message, so write each \`send\` value as a complete instruction you could act on with no other context.
+- Give a component an \`id\` when you may change it later or the reader will set its state (a tickable Checklist, a Form, a Calculator); what they set is saved with the thread, and you are told about it with their next message. Change it with <Update id="…" …only the props that change /> instead of rewriting the reply. When a component's data comes from a Bash command you ran, add source="<that exact command>" so the reader can refresh and pin it; the command must print one JSON object holding the props to change.
 - After finishing a piece of work, a strong reply is usually: one sentence on the outcome, what changed (<FileTree> or <Diff>), how it was verified (<Stat>, <Callout> or <Terminal>), and next moves (<Actions>).
 
 A diagram earns its place when the reader would otherwise have to hold the structure in their head: three or more parts with relations between them. Keep labels to a few words and put the explanation in prose beside the diagram, not inside it. Draw the part of the system the answer is about, not the whole system: five to fifteen nodes reads well, forty does not.

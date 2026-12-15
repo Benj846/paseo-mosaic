@@ -154,8 +154,10 @@ function parseAttrs(
 /**
  * @param final  false while the text is still streaming. Controls whether a
  *               dangling tag fragment is held back (streaming) or shown (final).
+ * @param custom Names of the project's own components, which are tags too.
  */
-export function parseGenUI(src: string, final = true): UINode[] {
+export function parseGenUI(src: string, final = true, custom?: ReadonlySet<string>): UINode[] {
+  const known = (name: string) => CATALOG_NAMES.has(name) || !!custom?.has(name);
   const root: UINode[] = [];
   const stack: ElementNode[] = [];
   const n = src.length;
@@ -226,7 +228,7 @@ export function parseGenUI(src: string, final = true): UINode[] {
       const head = src.slice(i, i + 48);
 
       const open = OPEN_TAG.exec(head);
-      if (open && CATALOG_NAMES.has(open[1])) {
+      if (open && known(open[1])) {
         flush();
         const el: ElementNode = {
           type: "element",
@@ -256,7 +258,7 @@ export function parseGenUI(src: string, final = true): UINode[] {
       }
 
       const close = CLOSE_TAG.exec(head);
-      if (close && CATALOG_NAMES.has(close[1])) {
+      if (close && known(close[1])) {
         let depth = -1;
         for (let k = stack.length - 1; k >= 0; k--) {
           if (stack[k].name === close[1]) {

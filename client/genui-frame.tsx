@@ -1,58 +1,53 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import { Text } from "react-native";
-import { usePaseo, type PluginTimelineItemProps } from "@getpaseo/plugin/client";
-import { HtmlFrame, type HtmlFrameHandle } from "@getpaseo/plugin/client/ui";
-import { FRAME_HTML } from "./frame-html";
+import { useAgent, usePaseo, type PluginTimelineItemProps } from "@getpaseo/plugin/client";
+import { HtmlFrame } from "@getpaseo/plugin/client/ui";
 import type { GenUIMessage } from "../shared/genui-message";
+import { MosaicFrame } from "./mosaic-frame";
+import { canSaveFile } from "./save-file";
+import { load, readKept, useAgentState, usePins } from "./store";
 
-/**
- * Renders one assistant reply as live components inside Paseo's sandboxed HtmlFrame.
- * The page announces itself with `ready`, takes `render` messages in, and posts `send` out when
- * the reader presses a button, which is relayed to the agent as the next user message.
- */
+/** One assistant reply, drawn as live components. A button in it sends the agent the next message. */
 export function GenUIFrame({ agentId, item, theme }: PluginTimelineItemProps<GenUIMessage>) {
   const paseo = usePaseo();
-  const frame = useRef<HtmlFrameHandle>(null);
-  const ready = useRef(false);
+  const state = useAgentState(agentId);
+  const pins = usePins();
+  const title = useAgent(agentId, (agent) => agent?.title) ?? "";
+  const running = useAgent(agentId, (agent) => agent?.status === "running") ?? false;
   const streaming = item.data.phase === "streaming";
 
-  const push = useCallback(() => {
-    if (!ready.current) return;
-    frame.current?.postMessage({
+  // Read when a reply appears, and again after a turn: it may have run commands or written Updates.
+  useEffect(() => {
+    if (!running && !streaming) void load(agentId);
+  }, [agentId, running, streaming]);
+
+  const message = useMemo(
+    () => ({
       type: "render",
       source: item.data.text,
       streaming,
       disabled: streaming,
+      title,
       theme: theme.colors,
-    });
-  }, [item.data.text, streaming, theme.colors]);
-
-  useEffect(push, [push]);
-
-  const onMessage = useCallback(
-    (message: unknown) => {
-      if (!message || typeof message !== "object") return;
-      const m = message as { type?: unknown; text?: unknown };
-      if (m.type === "ready") {
-        ready.current = true;
-        push();
-      } else if (m.type === "send" && typeof m.text === "string" && m.text.trim()) {
-        void paseo.agents.ref(agentId).send(m.text, { activeTurnBehavior: "queue" });
-      }
-    },
-    [agentId, paseo, push],
+      thread: state.thread,
+      replies: state.facts.replies,
+      commands: state.facts.commands,
+      pins,
+      busy: state.busy,
+      errors: state.errors,
+      canExport: canSaveFile,
+      kept: readKept(),
+    }),
+    [item.data.text, streaming, title, theme.colors, state, pins],
+  );
+  const send = useCallback(
+    (text: string) => void paseo.agents.ref(agentId).send(text, { activeTurnBehavior: "queue" }),
+    [agentId, paseo],
   );
 
   if (!HtmlFrame) {
     // An older Paseo app without HtmlFrame: show the raw reply instead of nothing.
     return <Text style={{ color: theme.colors.foreground }}>{item.data.text}</Text>;
   }
-  return (
-    <HtmlFrame
-      ref={frame}
-      html={FRAME_HTML}
-      autoHeight={{ min: 40, max: 4000 }}
-      onMessage={onMessage}
-    />
-  );
+  return <MosaicFrame message={message} agentId={agentId} onSend={send} />;
 }

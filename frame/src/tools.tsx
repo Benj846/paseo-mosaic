@@ -10,6 +10,7 @@ import type { ElementNode } from "./parser.ts";
 import { useGenUI } from "./context.tsx";
 import { compile, type Vars } from "./formula.ts";
 import { Inline } from "./prose.tsx";
+import { asRecord, idOf, usePersisted } from "./persist.ts";
 import { flag, list, num, opt, quantity, records, str } from "./util.ts";
 
 // ── Calculator ──────────────────────────────────────────────────────────────
@@ -18,13 +19,20 @@ export function Calculator({ node }: { node: ElementNode }) {
   const { send, disabled } = useGenUI();
   const inputs = records(node.props.inputs).filter((f) => opt(f.name));
   const outputs = records(node.props.outputs);
-  const [edited, setEdited] = useState<Vars>({});
+  const [edited, setEdited] = usePersisted<Vars>(
+    idOf(node.props),
+    "Calculator",
+    {},
+    (raw) => asRecord(raw) as Vars | undefined,
+    (v) =>
+      `${str(node.props.title) || "calculator"}: ${inputs.map((f) => `${str(f.label, str(f.name))}=${quantity(v[str(f.name)] ?? defaultOf(f), opt(f.unit))}`).join(", ")}`,
+  );
   const [sent, setSent] = useState(false);
 
   const defaultOf = (f: Record<string, unknown>) =>
     num(f.value) ?? num(f.default) ?? num(list(f.options)[0]) ?? num(f.min) ?? 0;
   const valueOf = (f: Record<string, unknown>) => edited[str(f.name)] ?? defaultOf(f);
-  const set = (name: string, v: number) => setEdited((prev) => ({ ...prev, [name]: v }));
+  const set = (name: string, v: number) => setEdited({ ...edited, [name]: v });
 
   // Formulas are compiled once per distinct text, not on every slider move.
   const formulas = outputs.map((o) => str(o.formula));

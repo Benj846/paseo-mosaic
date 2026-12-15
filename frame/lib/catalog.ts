@@ -131,7 +131,7 @@ export const CATALOG: CatalogEntry[] = [
     name: "Checklist",
     group: "Content",
     usage:
-      '<Checklist tickable items={[{"label":"…","status":"done|todo|failed|skipped|active","note":"…","group":"…"}]} />',
+      '<Checklist id="…" tickable items={[{"label":"…","status":"done|todo|failed|skipped|active","note":"…","group":"…"}]} />',
     doc: 'Unordered items that each have a state (requirements, test cases, review points). `"done":true` is accepted in place of status. With `tickable` it is a list the reader ticks off themselves: a shopping list, a packing list, things to do before a trip. `group` puts items under headings (by aisle, by room, by day).',
   },
   {
@@ -476,6 +476,20 @@ export const CATALOG: CatalogEntry[] = [
       '<Field name="…" label="…" type="text|textarea|number|select|radio|checkboxes|toggle|slider|date" options={[…]} default={…} min={0} max={100} step={1} placeholder="…" hint="…" required />',
     doc: "One input of Form. `select` picks one of a few short options, `radio` one of several longer ones, `checkboxes` any number of them.",
     childOf: "Form",
+  },
+  {
+    name: "Update",
+    group: "Interactive",
+    usage: '<Update id="…" items={[…]} />  — any props of the component being changed',
+    doc: 'Changes a component you showed earlier in this conversation instead of writing the whole reply again. Give that component an `id` first (<Checklist id="pack" …>), then write <Update id="pack" …> with only the props that change; they replace the earlier ones. Give an `id` to any component you may change, or whose state (ticks, form values, slider positions) the user will set: you are told what they changed with their next message.',
+  },
+  {
+    name: "NewComponent",
+    group: "Interactive",
+    usage:
+      '<NewComponent name="SeatMap" props="title seats=[name, status]" brief="When to use it." example={{"title":"…","seats":[["Kim","coming"]]}}>\n…Canvas HTML that reads window.props…\n</NewComponent>',
+    doc: "Proposes a Canvas worth using again as a named component of this project. The body is Canvas HTML that draws everything, its title included, from `window.props` (the tag's props as a JSON object). `example` holds sample props for the preview. The user approves it on the card; until you are told it was approved, its tag does not exist.",
+    raw: true,
   },
 ];
 
