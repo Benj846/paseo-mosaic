@@ -487,7 +487,7 @@ export const EXPRESS: Record<string, ExpressEntry> = {
   NewComponent: {
     sig: "name props brief example={…} >HTML, literal",
     brief:
-      'Proposes a visual worth using again as a named component of this project, when the user asks for one or you drew a Canvas worth keeping. name is PascalCase; props lists its props the way this list does; brief says when to use it; example is sample props for the preview. The body is plain HTML with no Canvas tag around it, such as <div id="root"></div><script>const { title } = window.props; …</script>; it draws everything, its title included, from window.props (the tag\'s props as a JSON object). The user approves it on the card: do not write the new tag until you are told it was approved.',
+      'Proposes a visual worth using again as a named component of this project, when the user asks for one or you drew a Canvas worth keeping. name is PascalCase; props lists its props the way this list does; brief says when to use it; always give example: sample props with a real value for every prop, because the preview draws the template with exactly these and is empty without them. The body is plain HTML with no Canvas tag around it, such as <div id="root"></div><script>const { title } = window.props; …</script>; it draws everything, its title included, from window.props (the tag\'s props as a JSON object). The user approves it on the card: do not write the new tag until you are told it was approved.',
   },
 };
 

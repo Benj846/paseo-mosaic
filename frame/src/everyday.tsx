@@ -6,7 +6,9 @@
  * worked out here.
  */
 
+import { T, Var, msg, part, plural, useGT, useMessages, type Msg } from "gt-react";
 import { useState } from "react";
+import type { MessageResolver } from "./messages.ts";
 import { dedent, type ElementNode } from "./parser.ts";
 import { useGenUI } from "./context.tsx";
 import { seriesColor, slotter } from "./chartkit.tsx";
@@ -29,9 +31,10 @@ const asItems = (v: unknown, key: string): Record<string, unknown>[] =>
 
 /** Five stars filled to `value / max`. */
 function Stars({ value, max }: { value: number; max: number }) {
+  const gt = useGT();
   const share = Math.min(Math.max(value / max, 0), 1);
   return (
-    <span className="g-stars" role="img" aria-label={`${value} out of ${max}`}>
+    <span className="g-stars" role="img" aria-label={gt`${{ value }} out of ${{ max }}`}>
       <span aria-hidden>★★★★★</span>
       <span aria-hidden className="g-stars-on" style={{ width: `${share * 100}%` }}>
         ★★★★★
@@ -43,6 +46,7 @@ function Stars({ value, max }: { value: number; max: number }) {
 // ── Picks ───────────────────────────────────────────────────────────────────
 
 export function Picks({ node }: { node: ElementNode }) {
+  const gt = useGT();
   const { send, disabled } = useGenUI();
   const [sent, setSent] = useState<number | null>(null);
   const items = records(node.props.items);
@@ -68,6 +72,7 @@ export function Picks({ node }: { node: ElementNode }) {
               ? money(it.price, opt(node.props.currency))
               : opt(it.price);
           return (
+            // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
             <article key={i} className={`g-pick${badge ? " is-featured" : ""}`}>
               {badge && <span className="g-badge g-tone-info g-pick-badge">{badge}</span>}
               <div className="g-pick-top">
@@ -103,6 +108,7 @@ export function Picks({ node }: { node: ElementNode }) {
               {list(it.tags).length > 0 && (
                 <div className="g-pick-tags">
                   {list(it.tags).map((t, k) => (
+                    // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
                     <span key={k}>{str(t)}</span>
                   ))}
                 </div>
@@ -119,7 +125,7 @@ export function Picks({ node }: { node: ElementNode }) {
                         send(message);
                       }}
                     >
-                      {str(it.action, "Choose this")}
+                      {str(it.action, gt`Choose this`)}
                     </button>
                   )}
                   {href && (
@@ -169,6 +175,7 @@ export function Rating({ node }: { node: ElementNode }) {
         {rows.length > 0 && (
           <div className="g-rating-rows">
             {rows.map((r, i) => (
+              // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
               <div key={i} className="g-rating-row">
                 <span>{r.label}</span>
                 <span className="g-rating-track">
@@ -230,6 +237,7 @@ export function qtyText(n: number, unit = ""): string {
 }
 
 export function Recipe({ node }: { node: ElementNode }) {
+  const gt = useGT();
   const base = Math.max(num(node.props.servings) ?? 0, 0);
   const [servings, setServings] = useState<number | null>(null);
   const [have, setHave] = useState<Set<number>>(new Set());
@@ -246,7 +254,6 @@ export function Recipe({ node }: { node: ElementNode }) {
     return next;
   };
 
-  let lastGroup: string | undefined;
   return (
     <article className="g-card g-recipe">
       <header className="g-recipe-head">
@@ -262,21 +269,24 @@ export function Recipe({ node }: { node: ElementNode }) {
           </span>
         </div>
         {base > 0 && (
-          <div className="g-stepper" role="group" aria-label="Servings">
+          <div className="g-stepper" role="group" aria-label={gt`Servings`}>
             <button
               type="button"
-              aria-label="Fewer servings"
+              aria-label={gt`Fewer servings`}
               disabled={count <= 1}
               onClick={() => setServings(count - 1)}
             >
               −
             </button>
             <span>
-              <b>{count}</b> {count === 1 ? "serving" : "servings"}
+              {gt`${plural(
+                { count },
+                { one: part`${{ count }} serving`, other: part`${{ count }} servings` },
+              )}`}
             </span>
             <button
               type="button"
-              aria-label="More servings"
+              aria-label={gt`More servings`}
               disabled={count >= 99}
               onClick={() => setServings(count + 1)}
             >
@@ -287,12 +297,13 @@ export function Recipe({ node }: { node: ElementNode }) {
       </header>
       <div className="g-recipe-body">
         <div className="g-recipe-col">
-          <div className="g-recipe-label">Ingredients</div>
+          <div className="g-recipe-label">
+            <T>Ingredients</T>
+          </div>
           <ul className="g-recipe-ings">
             {ingredients.map((it, i) => {
               const group = opt(it.group);
-              const heading = group && group !== lastGroup ? group : null;
-              lastGroup = group;
+              const heading = group && group !== opt(ingredients[i - 1]?.group) ? group : null;
               const qty = parseQty(it.qty ?? it.amount);
               const unit = str(it.unit);
               const amount =
@@ -301,6 +312,7 @@ export function Recipe({ node }: { node: ElementNode }) {
                   : str(it.qty ?? it.amount);
               const on = have.has(i);
               return (
+                // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
                 <li key={i}>
                   {heading && <div className="g-recipe-group">{heading}</div>}
                   <button
@@ -326,17 +338,22 @@ export function Recipe({ node }: { node: ElementNode }) {
           </ul>
         </div>
         <div className="g-recipe-col">
-          <div className="g-recipe-label">Method</div>
+          <div className="g-recipe-label">
+            <T context="the steps of a recipe">Method</T>
+          </div>
           <ol className="g-recipe-steps">
             {steps.map((s, i) => {
               const on = done.has(i);
               return (
+                // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
                 <li key={i} className={on ? "is-done" : ""}>
                   <button
                     type="button"
                     className="g-recipe-num"
                     aria-pressed={on}
-                    aria-label={`Step ${i + 1}${on ? ", done" : ""}`}
+                    aria-label={
+                      on ? gt`Step ${{ number: i + 1 }}, done` : gt`Step ${{ number: i + 1 }}`
+                    }
                     onClick={() => setDone((d) => flip(d, i))}
                   >
                     {on ? "✓" : i + 1}
@@ -358,8 +375,11 @@ export function Recipe({ node }: { node: ElementNode }) {
       </div>
       {nutrition.length > 0 && (
         <footer className="g-recipe-nutrition">
-          <span>Per serving</span>
+          <span>
+            <T>Per serving</T>
+          </span>
           {nutrition.map((n, i) => (
+            // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
             <span key={i}>
               <b>{str(n.value)}</b> {str(n.label ?? n.key)}
             </span>
@@ -394,6 +414,7 @@ const dayText = (v: unknown) => {
 };
 
 export function Itinerary({ node }: { node: ElementNode }) {
+  const gt = useGT();
   const days = records(node.props.days);
   const currency = opt(node.props.currency) ?? "$";
   const [closed, setClosed] = useState<Set<number>>(new Set());
@@ -409,7 +430,13 @@ export function Itinerary({ node }: { node: ElementNode }) {
           </span>
           {total > 0 && (
             <span className="g-itin-total">
-              About <b>{money(total, currency)}</b> in all
+              <T>
+                About{" "}
+                <b>
+                  <Var>{money(total, currency)}</Var>
+                </b>{" "}
+                in all
+              </T>
             </span>
           )}
         </div>
@@ -419,6 +446,7 @@ export function Itinerary({ node }: { node: ElementNode }) {
         const open = !closed.has(i);
         const cost = costOf(stops);
         return (
+          // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
           <section key={i} className="g-itin-day">
             <button
               type="button"
@@ -432,7 +460,9 @@ export function Itinerary({ node }: { node: ElementNode }) {
                 })
               }
             >
-              <span className="g-itin-daylabel">{str(d.label ?? d.day, `Day ${i + 1}`)}</span>
+              <span className="g-itin-daylabel">
+                {str(d.label ?? d.day, gt`Day ${{ number: i + 1 }}`)}
+              </span>
               <span className="g-itin-daytitle">
                 {d.title != null && <Inline text={d.title} />}
                 {d.date != null && <span className="g-itin-date">{dayText(d.date)}</span>}
@@ -447,6 +477,7 @@ export function Itinerary({ node }: { node: ElementNode }) {
                   const facts = [opt(s.place), opt(s.duration)].filter(Boolean);
                   const stopCost = num(s.cost);
                   return (
+                    // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
                     <li key={k} className={`g-itin-stop is-${kind}`}>
                       <span className="g-itin-time">{str(s.time)}</span>
                       <span className="g-itin-icon" aria-hidden>
@@ -469,7 +500,7 @@ export function Itinerary({ node }: { node: ElementNode }) {
                         <span className="g-itin-cost">
                           {stopCost != null
                             ? stopCost === 0
-                              ? "Free"
+                              ? gt({ context: "costs nothing" })`Free`
                               : money(stopCost, currency)
                             : str(s.cost)}
                         </span>
@@ -489,6 +520,7 @@ export function Itinerary({ node }: { node: ElementNode }) {
 // ── Planner ─────────────────────────────────────────────────────────────────
 
 export function Planner({ node }: { node: ElementNode }) {
+  const gt = useGT();
   const days = records(node.props.days);
   const layout = oneOf(node.props.layout, ["columns", "rows"] as const);
   return (
@@ -503,11 +535,14 @@ export function Planner({ node }: { node: ElementNode }) {
           const items = asItems(d.items, "title");
           return (
             <section
+              // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
               key={i}
               className={`g-plan-day${flag(d.today) ? " is-today" : ""}${items.length ? "" : " is-empty"}`}
             >
               <header>
-                <span className="g-plan-name">{str(d.day ?? d.label, `Day ${i + 1}`)}</span>
+                <span className="g-plan-name">
+                  {str(d.day ?? d.label, gt`Day ${{ number: i + 1 }}`)}
+                </span>
                 {d.title != null && (
                   <span className="g-plan-title">
                     <Inline text={d.title} />
@@ -518,6 +553,7 @@ export function Planner({ node }: { node: ElementNode }) {
                 {items.map((it, k) => {
                   const t = tone(it.tone);
                   return (
+                    // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
                     <li key={k} className={t !== "neutral" ? `g-plan-${t}` : ""}>
                       {opt(it.time) && <span className="g-plan-time">{str(it.time)}</span>}
                       <span className="g-plan-text">
@@ -533,7 +569,7 @@ export function Planner({ node }: { node: ElementNode }) {
                   );
                 })}
                 {items.length === 0 && (
-                  <li className="g-plan-rest">{str(d.empty, "Nothing planned")}</li>
+                  <li className="g-plan-rest">{str(d.empty, gt`Nothing planned`)}</li>
                 )}
               </ul>
             </section>
@@ -565,24 +601,37 @@ function parseWhen(v: unknown): When | null {
 
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 
+const inDays = (count: number) =>
+  msg`${plural({ count }, { one: part`In ${{ count }} day`, other: part`In ${{ count }} days` })}`;
+const daysAgo = (count: number) =>
+  msg`${plural({ count }, { one: part`${{ count }} day ago`, other: part`${{ count }} days ago` })}`;
+const inWeeks = (count: number) =>
+  msg`${plural({ count }, { one: part`In ${{ count }} week`, other: part`In ${{ count }} weeks` })}`;
+const weeksAgo = (count: number) =>
+  msg`${plural({ count }, { one: part`${{ count }} week ago`, other: part`${{ count }} weeks ago` })}`;
+const inMonths = (count: number) =>
+  msg`${plural({ count }, { one: part`In ${{ count }} month`, other: part`In ${{ count }} months` })}`;
+const monthsAgo = (count: number) =>
+  msg`${plural({ count }, { one: part`${{ count }} month ago`, other: part`${{ count }} months ago` })}`;
+const inYears = (count: number) =>
+  msg`${plural({ count }, { one: part`In ${{ count }} year`, other: part`In ${{ count }} years` })}`;
+const yearsAgo = (count: number) =>
+  msg`${plural({ count }, { one: part`${{ count }} year ago`, other: part`${{ count }} years ago` })}`;
+
 /** "Today", "In 3 days", "2 weeks ago". */
-export function relativeDay(target: Date, now = new Date()): string {
+export function relativeDay(target: Date, resolve: MessageResolver, now = new Date()): string {
   const days = Math.round((startOfDay(target) - startOfDay(now)) / 864e5);
-  if (days === 0) return "Today";
-  if (days === 1) return "Tomorrow";
-  if (days === -1) return "Yesterday";
+  if (days === 0) return resolve(msg("Today"));
+  if (days === 1) return resolve(msg("Tomorrow"));
+  if (days === -1) return resolve(msg("Yesterday"));
   const n = Math.abs(days);
-  const span =
-    n < 14
-      ? `${n} days`
-      : n < 60
-        ? `${Math.round(n / 7)} weeks`
-        : n < 365
-          ? `${Math.round(n / 30.4)} months`
-          : n < 548
-            ? "a year"
-            : `${Math.round(n / 365)} years`;
-  return days > 0 ? `In ${span}` : `${span} ago`;
+  const ahead = days > 0;
+  if (n < 14) return resolve(ahead ? inDays(n) : daysAgo(n));
+  if (n < 60) return resolve(ahead ? inWeeks(Math.round(n / 7)) : weeksAgo(Math.round(n / 7)));
+  if (n < 365)
+    return resolve(ahead ? inMonths(Math.round(n / 30.4)) : monthsAgo(Math.round(n / 30.4)));
+  if (n < 548) return resolve(ahead ? msg("In a year") : msg("a year ago"));
+  return resolve(ahead ? inYears(Math.round(n / 365)) : yearsAgo(Math.round(n / 365)));
 }
 
 /** An .ics file for one event, with floating local times (no zone) so it lands where the reader is. */
@@ -630,9 +679,11 @@ export function icsFor(e: {
 }
 
 export function Event({ node }: { node: ElementNode }) {
+  const gt = useGT();
+  const resolve = useMessages();
   const start = parseWhen(node.props.start ?? node.props.date);
   const end = parseWhen(node.props.end);
-  const title = str(node.props.title, "Event");
+  const title = str(node.props.title, gt`Event`);
   const location = opt(node.props.location);
   const href = safeHref(node.props.url);
   if (!start) return <div className="g-skeleton" style={{ height: 92 }} />;
@@ -649,11 +700,13 @@ export function Event({ node }: { node: ElementNode }) {
   const sameDay = !end || startOfDay(end.date) === startOfDay(start.date);
   const when = start.allDay
     ? sameDay
-      ? `${longDay(start.date)} · all day`
-      : `${longDay(start.date)} to ${longDay(end.date)}`
+      ? gt`${{ day: longDay(start.date) }} · all day`
+      : gt`${{ from: longDay(start.date) }} to ${{ to: longDay(end.date) }}`
     : sameDay
-      ? `${longDay(start.date)} · ${time(start.date)}${end ? ` to ${time(end.date)}` : ""}`
-      : `${longDay(start.date)}, ${time(start.date)} to ${longDay(end.date)}, ${time(end.date)}`;
+      ? end
+        ? gt`${{ day: longDay(start.date) }} · ${{ from: time(start.date) }} to ${{ to: time(end.date) }}`
+        : `${longDay(start.date)} · ${time(start.date)}`
+      : gt`${{ from: `${longDay(start.date)}, ${time(start.date)}` }} to ${{ to: `${longDay(end.date)}, ${time(end.date)}` }}`;
 
   const download = () => {
     const note = typeof node.props.note === "string" ? node.props.note : undefined;
@@ -681,7 +734,7 @@ export function Event({ node }: { node: ElementNode }) {
       <div className="g-event-body">
         <div className="g-event-title">
           <Inline text={title} />
-          <span className="g-badge g-tone-neutral">{relativeDay(start.date)}</span>
+          <span className="g-badge g-tone-neutral">{relativeDay(start.date, resolve)}</span>
         </div>
         <div className="g-event-when">{when}</div>
         {location && <div className="g-event-where">{location}</div>}
@@ -692,11 +745,11 @@ export function Event({ node }: { node: ElementNode }) {
         )}
         <div className="g-event-foot">
           <button type="button" className="g-btn g-btn-secondary" onClick={download}>
-            Add to calendar
+            <T>Add to calendar</T>
           </button>
           {href && (
             <a href={href} target="_blank" rel="noreferrer">
-              Details ↗
+              <T>Details</T> ↗
             </a>
           )}
         </div>
@@ -707,17 +760,17 @@ export function Event({ node }: { node: ElementNode }) {
 
 // ── Weather ─────────────────────────────────────────────────────────────────
 
-const SKY: Record<string, [icon: string, label: string]> = {
-  sunny: ["☀️", "Sunny"],
-  "clear-night": ["🌙", "Clear"],
-  partly: ["⛅", "Partly cloudy"],
-  cloudy: ["☁️", "Cloudy"],
-  rain: ["🌧️", "Rain"],
-  showers: ["🌦️", "Showers"],
-  storm: ["⛈️", "Thunderstorms"],
-  snow: ["❄️", "Snow"],
-  fog: ["🌫️", "Fog"],
-  wind: ["💨", "Windy"],
+const SKY: Record<string, [icon: string, label: string | Msg]> = {
+  sunny: ["☀️", msg("Sunny")],
+  "clear-night": ["🌙", msg({ context: "weather, a night without clouds" })`Clear`],
+  partly: ["⛅", msg("Partly cloudy")],
+  cloudy: ["☁️", msg("Cloudy")],
+  rain: ["🌧️", msg({ context: "weather" })`Rain`],
+  showers: ["🌦️", msg({ context: "weather, short spells of rain" })`Showers`],
+  storm: ["⛈️", msg("Thunderstorms")],
+  snow: ["❄️", msg({ context: "weather" })`Snow`],
+  fog: ["🌫️", msg({ context: "weather" })`Fog`],
+  wind: ["💨", msg("Windy")],
 };
 /** Free-text conditions ("light drizzle", "overcast") mapped to the nearest icon. */
 const SKY_WORDS: [RegExp, string][] = [
@@ -733,7 +786,7 @@ const SKY_WORDS: [RegExp, string][] = [
   [/sun|clear|fair|bright/, "sunny"],
 ];
 
-function sky(v: unknown): { icon: string; label: string } {
+function sky(v: unknown, resolve: MessageResolver): { icon: string; label: string } {
   const text = str(v).trim();
   const key = Object.hasOwn(SKY, text)
     ? text
@@ -741,11 +794,15 @@ function sky(v: unknown): { icon: string; label: string } {
   if (!key) return { icon: "", label: text };
   return {
     icon: SKY[key][0],
-    label: Object.hasOwn(SKY, text) ? SKY[key][1] : text.charAt(0).toUpperCase() + text.slice(1),
+    label: Object.hasOwn(SKY, text)
+      ? resolve(SKY[key][1])
+      : text.charAt(0).toUpperCase() + text.slice(1),
   };
 }
 
 export function Weather({ node }: { node: ElementNode }) {
+  const gt = useGT();
+  const resolve = useMessages();
   const unit = str(node.props.unit, "°");
   const now =
     node.props.now && typeof node.props.now === "object" && !Array.isArray(node.props.now)
@@ -756,7 +813,7 @@ export function Weather({ node }: { node: ElementNode }) {
       day: str(d.day ?? d.label ?? d.date),
       high: num(d.high ?? d.max),
       low: num(d.low ?? d.min),
-      sky: sky(d.condition),
+      sky: sky(d.condition, resolve),
       rain: num(d.rain ?? d.precipitation),
     }))
     .filter((d): d is typeof d & { high: number; low: number } => d.high != null && d.low != null);
@@ -764,7 +821,7 @@ export function Weather({ node }: { node: ElementNode }) {
   const hi = Math.max(...days.map((d) => d.high));
   const span = Math.max(hi - lo, 1);
   const deg = (n: number) => `${Math.round(n)}°`;
-  const current = now ? sky(now.condition) : null;
+  const current = now ? sky(now.condition, resolve) : null;
   const temp = now ? num(now.temp ?? now.temperature) : null;
   if (!now && !days.length) return <div className="g-skeleton" style={{ height: 120 }} />;
 
@@ -777,7 +834,7 @@ export function Weather({ node }: { node: ElementNode }) {
           </span>
         )}
         <div className="g-weather-main">
-          <div className="g-weather-place">{str(node.props.place, "Weather")}</div>
+          <div className="g-weather-place">{str(node.props.place, gt`Weather`)}</div>
           {temp != null && (
             <div className="g-weather-temp">
               {Math.round(temp)}
@@ -788,7 +845,9 @@ export function Weather({ node }: { node: ElementNode }) {
         {now && (
           <div className="g-weather-facts">
             {current?.label && <b>{current.label}</b>}
-            {num(now.feels) != null && <span>Feels like {deg(num(now.feels) as number)}</span>}
+            {num(now.feels) != null && (
+              <span>{gt`Feels like ${{ temperature: deg(num(now.feels) as number) }}`}</span>
+            )}
             {now.note != null && (
               <span>
                 <Inline text={now.note} />
@@ -800,13 +859,16 @@ export function Weather({ node }: { node: ElementNode }) {
       {days.length > 0 && (
         <div className="g-weather-days">
           {days.map((d, i) => (
+            // oxlint-disable-next-line react/no-array-index-key, t3code/no-native-title-tooltip -- rows of a reply have no id and keep their order; full text of a clipped label; a chart has too many for a tooltip each
             <div key={i} className="g-weather-day" title={d.sky.label}>
               <span className="g-weather-dayname">{d.day}</span>
               <span className="g-weather-daysky" role="img" aria-label={d.sky.label}>
                 {d.sky.icon}
               </span>
               <span className="g-weather-rain">
-                {d.rain != null && d.rain > 0 ? `${Math.round(d.rain)}% rain` : ""}
+                {d.rain != null && d.rain > 0
+                  ? gt({ context: "chance of rain" })`${{ percent: Math.round(d.rain) }}% rain`
+                  : ""}
               </span>
               <span className="g-weather-low">{deg(d.low)}</span>
               <span className="g-weather-range" aria-hidden>
@@ -829,6 +891,7 @@ export function Weather({ node }: { node: ElementNode }) {
 // ── Budget ──────────────────────────────────────────────────────────────────
 
 export function Budget({ node }: { node: ElementNode }) {
+  const gt = useGT();
   const currency = opt(node.props.currency) ?? "$";
   const [hover, setHover] = useState<number | null>(null);
   const rows = records(node.props.items)
@@ -843,8 +906,9 @@ export function Budget({ node }: { node: ElementNode }) {
   if (!rows.length) return <div className="g-skeleton" style={{ height: 140 }} />;
 
   const grouped = rows.some((r) => r.group);
-  const slots = slotter();
-  const slotOf = rows.map((r) => slots.of(grouped ? (r.group ?? "Other") : r.label));
+  const other = gt({ context: "everything else in a list or chart" })`Other`;
+  const slots = slotter(other);
+  const slotOf = rows.map((r) => slots.of(grouped ? (r.group ?? other) : r.label));
   const total = rows.reduce((sum, r) => sum + r.amount, 0);
   const income = num(node.props.income);
   const left = income != null ? income - total : null;
@@ -864,18 +928,28 @@ export function Budget({ node }: { node: ElementNode }) {
       )}
       <div className="g-budget-stats">
         <div>
-          <span>Total{period ? ` per ${period}` : ""}</span>
+          <span>
+            {period
+              ? gt({ context: "sum of a budget, such as Total per month" })`Total per ${{ period }}`
+              : gt({ context: "sum of a budget" })`Total`}
+          </span>
           <b>{money(total, currency)}</b>
         </div>
         {income != null && (
           <div>
-            <span>Income</span>
+            <span>
+              <T>Income</T>
+            </span>
             <b>{money(income, currency)}</b>
           </div>
         )}
         {left != null && (
           <div className={left < 0 ? "g-tone-danger" : "g-tone-success"}>
-            <span>{left < 0 ? "Short by" : "Left over"}</span>
+            <span>
+              {left < 0
+                ? gt({ context: "label above the amount a budget is short" })`Short by`
+                : gt({ context: "label above the money that remains" })`Left over`}
+            </span>
             <b>{money(Math.abs(left), currency)}</b>
           </div>
         )}
@@ -886,6 +960,7 @@ export function Budget({ node }: { node: ElementNode }) {
             key={p.slot}
             className={hover != null && hover !== p.slot ? "is-dim" : ""}
             style={{ flexGrow: Math.max(p.amount, 0), background: seriesColor(p.slot) }}
+            // oxlint-disable-next-line t3code/no-native-title-tooltip -- full text of a clipped label; a chart has too many for a tooltip each
             title={`${p.name}: ${money(p.amount, currency)} (${share(p.amount)})`}
             onMouseEnter={() => setHover(p.slot)}
           />
@@ -906,6 +981,7 @@ export function Budget({ node }: { node: ElementNode }) {
           const over = r.limit != null && r.amount > r.limit;
           return (
             <div
+              // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
               key={i}
               className={`g-budget-row${hover != null && hover !== slotOf[i] ? " is-dim" : ""}`}
               onMouseEnter={() => setHover(slotOf[i])}
@@ -929,8 +1005,12 @@ export function Budget({ node }: { node: ElementNode }) {
                 {r.limit != null ? (
                   <span className={over ? "g-tone-danger" : ""}>
                     {over
-                      ? `${money(r.amount - r.limit, currency)} over`
-                      : `of ${money(r.limit, currency)}`}
+                      ? gt({
+                          context: "over the budget limit",
+                        })`${{ amount: money(r.amount - r.limit, currency) }} over`
+                      : gt({
+                          context: "spent, of a budget limit",
+                        })`of ${{ amount: money(r.limit, currency) }}`}
                   </span>
                 ) : (
                   <span>{share(r.amount)}</span>
@@ -946,14 +1026,15 @@ export function Budget({ node }: { node: ElementNode }) {
 
 // ── Draft ───────────────────────────────────────────────────────────────────
 
-const DRAFT_KIND: Record<string, string> = {
-  email: "Email",
-  message: "Message",
-  post: "Post",
-  letter: "Letter",
+const DRAFT_LABEL = {
+  email: msg("Email draft"),
+  message: msg("Message draft"),
+  post: msg("Post draft"),
+  letter: msg("Letter draft"),
 };
 
 export function Draft({ node }: { node: ElementNode }) {
+  const resolve = useMessages();
   const { send, disabled } = useGenUI();
   const [sent, setSent] = useState<number | null>(null);
   const kind = oneOf(node.props.kind, ["email", "message", "post", "letter"] as const);
@@ -972,11 +1053,11 @@ export function Draft({ node }: { node: ElementNode }) {
   return (
     <div className={`g-draft g-draft-${kind}`}>
       <div className="g-draft-bar">
-        <span>{DRAFT_KIND[kind]} draft</span>
+        <span>{resolve(DRAFT_LABEL[kind])}</span>
         <span className="g-panel-actions">
           {mailto && (
             <a className="g-copy" href={mailto}>
-              Open in mail
+              <T>Open in mail</T>
             </a>
           )}
           <CopyButton text={body} />
@@ -986,13 +1067,17 @@ export function Draft({ node }: { node: ElementNode }) {
         <dl className="g-draft-fields">
           {to && (
             <div>
-              <dt>To</dt>
+              <dt>
+                <T context="who a message is for">To</T>
+              </dt>
               <dd>{to}</dd>
             </div>
           )}
           {subject && (
             <div>
-              <dt>Subject</dt>
+              <dt>
+                <T context="subject line of an email">Subject</T>
+              </dt>
               <dd>
                 <b>{subject}</b>
               </dd>
@@ -1006,9 +1091,12 @@ export function Draft({ node }: { node: ElementNode }) {
       </div>
       {revise.length > 0 && (
         <div className="g-draft-revise">
-          <span>Change it:</span>
+          <span>
+            <T>Change it:</T>
+          </span>
           {revise.map((r, i) => (
             <button
+              // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
               key={i}
               type="button"
               className={`g-chip${sent === i ? " is-on" : ""}`}
@@ -1017,7 +1105,7 @@ export function Draft({ node }: { node: ElementNode }) {
                 if (sent != null) return;
                 setSent(i);
                 send(
-                  `Revise the ${kind === "email" && subject ? `"${subject}" email` : DRAFT_KIND[kind].toLowerCase()} draft: ${r}`,
+                  `Revise the ${kind === "email" && subject ? `"${subject}" email` : kind} draft: ${r}`,
                 );
               }}
             >
@@ -1046,6 +1134,7 @@ export function Define({ node }: { node: ElementNode }) {
       </header>
       <ol className={meanings.length === 1 ? "is-single" : ""}>
         {meanings.map((m, i) => (
+          // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
           <li key={i}>
             {opt(m.kind) && <span className="g-define-kind">{str(m.kind)} </span>}
             <Inline text={m.text ?? m.meaning} />
@@ -1059,13 +1148,17 @@ export function Define({ node }: { node: ElementNode }) {
       </ol>
       {synonyms.length > 0 && (
         <div className="g-define-row">
-          <span>Similar</span>
+          <span>
+            <T context="label before a list of synonyms">Similar</T>
+          </span>
           <span>{synonyms.join(", ")}</span>
         </div>
       )}
       {node.props.origin != null && (
         <div className="g-define-row">
-          <span>Origin</span>
+          <span>
+            <T context="where a word comes from">Origin</T>
+          </span>
           <span>
             <Inline text={node.props.origin} />
           </span>

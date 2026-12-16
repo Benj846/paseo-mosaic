@@ -1,14 +1,11 @@
 // @ts-nocheck -- ported from Mosaic, which is not built with noUncheckedIndexedAccess; strict typing is a follow-up.
 /**
- * Charts, drawn directly as HTML/SVG.
- *
- * Series colours come from eight fixed categorical slots (--series-1…8, with
- * separately chosen light and dark steps) assigned in order and never cycled:
- * a ninth series or slice folds into "Other". Values and labels are always in
- * text colours, with the coloured mark beside them carrying identity.
+ * Charts as HTML/SVG. Series take the eight fixed categorical slots in order, never cycled: a ninth
+ * folds into "Other". Text is always in text colours; the coloured mark beside it carries identity.
  */
 
-import { useMemo, useState, type ReactNode } from "react";
+import { T, part, plural, useGT } from "gt-react";
+import { useState, type ReactNode } from "react";
 
 import {
   Legend,
@@ -46,7 +43,9 @@ function BarChart({ d, unit, stacked }: { d: Normalized; unit?: string; stacked?
         <Legend names={d.series.map((s) => s.name)} />
         <div className="g-bars">
           {d.labels.map((label, i) => (
+            // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
             <div key={i} className="g-bar-row">
+              {/* oxlint-disable-next-line t3code/no-native-title-tooltip -- full text of a clipped label; a chart has too many for a tooltip each */}
               <div className="g-bar-label" title={label}>
                 {label}
               </div>
@@ -58,6 +57,7 @@ function BarChart({ d, unit, stacked }: { d: Normalized; unit?: string; stacked?
                       <div
                         key={s.name}
                         style={{ flex: s.values[i], background: seriesColor(si) }}
+                        // oxlint-disable-next-line t3code/no-native-title-tooltip -- full text of a clipped label; a chart has too many for a tooltip each
                         title={`${label} · ${s.name}: ${withUnit(s.values[i], unit)}`}
                       />
                     ) : null,
@@ -76,7 +76,9 @@ function BarChart({ d, unit, stacked }: { d: Normalized; unit?: string; stacked?
       {multi && <Legend names={d.series.map((s) => s.name)} />}
       <div className="g-bars">
         {d.labels.map((label, i) => (
+          // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
           <div key={i} className="g-bar-row">
+            {/* oxlint-disable-next-line t3code/no-native-title-tooltip -- full text of a clipped label; a chart has too many for a tooltip each */}
             <div className="g-bar-label" title={label}>
               {label}
             </div>
@@ -87,6 +89,7 @@ function BarChart({ d, unit, stacked }: { d: Normalized; unit?: string; stacked?
                   <div
                     key={s.name}
                     className="g-bar-track"
+                    // oxlint-disable-next-line t3code/no-native-title-tooltip -- full text of a clipped label; a chart has too many for a tooltip each
                     title={`${label}${multi ? ` · ${s.name}` : ""}: ${withUnit(v, unit)}`}
                   >
                     <div
@@ -187,6 +190,7 @@ function ColumnChart({
             ))}
             {d.labels.map((l, i) =>
               i % every === 0 ? (
+                // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
                 <text key={i} x={cx(i)} y={H - 7} textAnchor="middle" className="g-axis">
                   {l.length > 10 ? `${l.slice(0, 9)}…` : l}
                 </text>
@@ -199,6 +203,7 @@ function ColumnChart({
                   const v = Math.max(0, s.values[i]);
                   return v > 0 ? (
                     <path
+                      // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
                       key={`${i}-${si}`}
                       d={capped(x0 + si * (bw + gap), y(v), bw, y(0) - y(v))}
                       fill={seriesColor(si)}
@@ -215,9 +220,11 @@ function ColumnChart({
                 acc += v;
                 const h = Math.max(y0 - y(acc), 1);
                 return si === top ? (
+                  // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
                   <path key={`${i}-${si}`} d={capped(x0, y0 - h, bw, h)} fill={seriesColor(si)} />
                 ) : (
                   <rect
+                    // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
                     key={`${i}-${si}`}
                     x={x0}
                     y={y0 - h}
@@ -231,6 +238,7 @@ function ColumnChart({
             {caps &&
               d.labels.map((_, i) => (
                 <text
+                  // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
                   key={i}
                   x={cx(i)}
                   y={y(stack ? totals[i] : d.series[0].values[i]) - 6}
@@ -261,7 +269,9 @@ function ColumnChart({
             ))}
             {stack && (
               <div className="g-tooltip-row g-tooltip-total">
-                <span>Total</span>
+                <span>
+                  <T context="sum of the series at one point of a chart">Total</T>
+                </span>
                 <b>{withUnit(totals[hover], unit)}</b>
               </div>
             )}
@@ -292,9 +302,11 @@ function ScatterChart({
   xLabel?: string;
   yLabel?: string;
 }) {
+  const gt = useGT();
+  const other = gt({ context: "everything else in a list or chart" })`Other`;
   const [ref, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
-  const { points, groups } = useMemo(() => {
+  const { points, groups } = (() => {
     const rows = (Array.isArray(data) ? data : []).filter(
       (r): r is Record<string, unknown> => !!r && typeof r === "object",
     );
@@ -309,7 +321,7 @@ function ScatterChart({
         if (g === -1) {
           // A ninth group is never a generated hue: it folds into "Other".
           if (names.length >= MAX_SERIES) {
-            names[MAX_SERIES - 1] = "Other";
+            names[MAX_SERIES - 1] = other;
             g = MAX_SERIES - 1;
           } else g = names.push(name) - 1;
         }
@@ -322,7 +334,7 @@ function ScatterChart({
       });
     }
     return { points: pts, groups: names };
-  }, [data]);
+  })();
 
   // The wrapper is always rendered so its width is measured before the first point arrives.
   const has = points.length > 0;
@@ -397,6 +409,7 @@ function ScatterChart({
             )}
             {points.map((p, i) => (
               <circle
+                // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
                 key={i}
                 cx={px(p.x)}
                 cy={py(p.y)}
@@ -419,7 +432,7 @@ function ScatterChart({
             }}
           >
             <div className="g-tooltip-title">
-              {shown.label ?? (groups.length > 1 ? groups[shown.group] : "Point")}
+              {shown.label ?? (groups.length > 1 ? groups[shown.group] : gt`Point`)}
               {shown.label && groups.length > 1 ? ` · ${groups[shown.group]}` : ""}
             </div>
             <div className="g-tooltip-row">
@@ -441,7 +454,7 @@ function ScatterChart({
 
 function HeatmapChart({ data, unit }: { data: unknown; unit?: string }) {
   const [hover, setHover] = useState<string | null>(null);
-  const { xs, ys, cells, min, max } = useMemo(() => {
+  const { xs, ys, cells, min, max } = (() => {
     const rows = (Array.isArray(data) ? data : []).filter(
       (r): r is Record<string, unknown> => !!r && typeof r === "object",
     );
@@ -458,7 +471,7 @@ function HeatmapChart({ data, unit }: { data: unknown; unit?: string }) {
     }
     const vals = [...map.values()];
     return { xs: xKeys, ys: yKeys, cells: map, min: Math.min(...vals), max: Math.max(...vals) };
-  }, [data]);
+  })();
 
   if (!cells.size) return <div className="g-skeleton" style={{ height: 120 }} />;
 
@@ -580,6 +593,7 @@ function LineChart({ d, unit, area }: { d: Normalized; unit?: string; area: bool
             ))}
             {d.labels.map((l, i) =>
               i % every === 0 ? (
+                // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
                 <text key={i} x={x(i)} y={H - 7} textAnchor="middle" className="g-axis">
                   {l.length > 10 ? `${l.slice(0, 9)}…` : l}
                 </text>
@@ -608,6 +622,7 @@ function LineChart({ d, unit, area }: { d: Normalized; unit?: string; area: bool
                     s.values.map((v, i) =>
                       n <= 14 || i === hover ? (
                         <circle
+                          // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
                           key={i}
                           cx={x(i)}
                           cy={y(v)}
@@ -657,23 +672,24 @@ function LineChart({ d, unit, area }: { d: Normalized; unit?: string; area: bool
 // ── Donut ───────────────────────────────────────────────────────────────────
 
 function DonutChart({ d, unit }: { d: Normalized; unit?: string }) {
+  const gt = useGT();
+  const other = gt({ context: "everything else in a list or chart" })`Other`;
   const [hover, setHover] = useState<number | null>(null);
-  const slices = useMemo(() => {
+  const slices = (() => {
     const values = d.series[0]?.values ?? [];
     let items = d.labels.map((label, i) => ({ label, value: Math.max(0, values[i] ?? 0) }));
     if (items.length > MAX_SERIES) {
       const rest = items.slice(MAX_SERIES - 1);
       items = [
         ...items.slice(0, MAX_SERIES - 1),
-        { label: "Other", value: rest.reduce((a, b) => a + b.value, 0) },
+        { label: other, value: rest.reduce((a, b) => a + b.value, 0) },
       ];
     }
     return items;
-  }, [d]);
+  })();
   const total = slices.reduce((a, b) => a + b.value, 0) || 1;
   const R = 54;
   const C = 2 * Math.PI * R;
-  let offset = 0;
   const shown = hover != null ? slices[hover] : null;
   return (
     <div className="g-donut">
@@ -682,8 +698,10 @@ function DonutChart({ d, unit }: { d: Normalized; unit?: string }) {
           {slices.map((s, i) => {
             const len = (s.value / total) * C;
             const gap = slices.length > 1 ? 2 : 0; // surface-coloured spacer between segments
-            const el = (
+            const offset = slices.slice(0, i).reduce((a, b) => a + (b.value / total) * C, 0);
+            return (
               <circle
+                // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
                 key={i}
                 cx={70}
                 cy={70}
@@ -697,8 +715,6 @@ function DonutChart({ d, unit }: { d: Normalized; unit?: string }) {
                 onMouseLeave={() => setHover(null)}
               />
             );
-            offset += len;
-            return el;
           })}
         </g>
         <text x={70} y={68} textAnchor="middle" className="g-donut-total">
@@ -709,12 +725,13 @@ function DonutChart({ d, unit }: { d: Normalized; unit?: string }) {
             ? shown.label.length > 14
               ? `${shown.label.slice(0, 13)}…`
               : shown.label
-            : unit || "total"}
+            : unit || gt({ context: "caption under the sum in a donut chart" })`total`}
         </text>
       </svg>
       <div className="g-donut-legend">
         {slices.map((s, i) => (
           <div
+            // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
             key={i}
             className={`g-donut-row${hover === i ? " is-hover" : ""}`}
             onMouseEnter={() => setHover(i)}
@@ -754,12 +771,10 @@ const OWN_SHAPE: Record<string, (p: ChartProps) => ReactNode> = {
 };
 
 export function ChartView(props: ChartProps) {
+  const gt = useGT();
   const { type = "bar", title, unit, data, series, stacked = false } = props;
-  const d = useMemo(() => normalize(data, series), [data, series]);
-  const bins = useMemo(
-    () => (type === "histogram" ? histogram(data, props.bins) : null),
-    [type, data, props.bins],
-  );
+  const d = normalize(data, series);
+  const bins = type === "histogram" ? histogram(data, props.bins) : null;
   const empty = !d.labels.length || !d.series.length;
   const skeleton = <div className="g-skeleton" style={{ height: 120 }} />;
   return (
@@ -772,7 +787,13 @@ export function ChartView(props: ChartProps) {
           <>
             <ColumnChart d={bins.d} stacked={false} fill />
             <div className="g-heat-foot">
-              {bins.summary}
+              {gt`${plural(
+                { count: bins.count },
+                {
+                  one: part`${{ count: bins.count }} value · median ${{ median: bins.median }} · range ${{ low: bins.low }}–${{ high: bins.high }}`,
+                  other: part`${{ count: bins.count }} values · median ${{ median: bins.median }} · range ${{ low: bins.low }}–${{ high: bins.high }}`,
+                },
+              )}`}
               {unit ? ` ${unit}` : ""}
             </div>
           </>

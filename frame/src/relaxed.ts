@@ -1,14 +1,7 @@
 // @ts-nocheck -- ported from Mosaic, which is not built with noUncheckedIndexedAccess; strict typing is a follow-up.
 /**
- * A forgiving, streaming-tolerant parser for the values inside `prop={…}`.
- *
- * Models writing JSX-like markup drift between strict JSON and JS object
- * literals (unquoted keys, single quotes, trailing commas), and while a
- * response is streaming the value is usually cut off mid-token. This parser
- * accepts all of that and returns whatever has arrived so far, so a table can
- * fill in row by row instead of popping in when its closing brace lands.
- *
- * It never evaluates code — it only builds plain data.
+ * A forgiving parser for `prop={…}`: unquoted keys, single quotes, trailing commas, and values cut
+ * off mid-stream, of which it returns what has arrived. It builds plain data and never evaluates code.
  */
 
 export interface RelaxedResult {

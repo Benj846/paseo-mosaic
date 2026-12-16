@@ -4,6 +4,7 @@
  * it is about; choosing a step scrolls the code to them.
  */
 
+import { T, useGT } from "gt-react";
 import { useEffect, useRef, useState } from "react";
 import { dedent, type ElementNode } from "./parser.ts";
 import { CodeBlock } from "./code.tsx";
@@ -25,8 +26,9 @@ function parseLines(v: unknown): number[] {
 }
 
 export function Walkthrough({ node }: { node: ElementNode }) {
+  const gt = useGT();
   const steps = records(node.props.steps).map((s, i) => ({
-    title: str(s.title, `Step ${i + 1}`),
+    title: str(s.title, gt`Step ${{ number: i + 1 }}`),
     text: s.text ?? s.detail,
     lines: parseLines(s.lines ?? s.line),
   }));
@@ -40,11 +42,13 @@ export function Walkthrough({ node }: { node: ElementNode }) {
       ? Math.max(Math.floor(Number(node.props.start)), 0)
       : 1;
 
-  // Bring the step's first marked line into view inside the code panel (not the page).
+  // Inside the code panel, not the page.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolls the code panel, a DOM node, to the step shown
   useEffect(() => {
     const pre = codeRef.current?.querySelector("pre");
     const mark = pre?.querySelector<HTMLElement>(".g-code-mark");
     if (pre && mark) pre.scrollTo({ top: Math.max(mark.offsetTop - 36, 0), behavior: "smooth" });
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- a new step moves the mark this reads from the DOM
   }, [active]);
 
   return (
@@ -64,6 +68,7 @@ export function Walkthrough({ node }: { node: ElementNode }) {
         <div className="g-walk-steps">
           <ol>
             {steps.map((s, i) => (
+              // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
               <li key={i} className={i === active ? "is-on" : ""}>
                 <button
                   type="button"
@@ -76,8 +81,8 @@ export function Walkthrough({ node }: { node: ElementNode }) {
                     {s.lines.length > 0 && (
                       <span className="g-walk-lines">
                         {s.lines.length === 1
-                          ? `line ${s.lines[0]}`
-                          : `lines ${Math.min(...s.lines)}–${Math.max(...s.lines)}`}
+                          ? gt`line ${{ number: s.lines[0] }}`
+                          : gt`lines ${{ from: Math.min(...s.lines) }}–${{ to: Math.max(...s.lines) }}`}
                       </span>
                     )}
                   </span>
@@ -97,18 +102,16 @@ export function Walkthrough({ node }: { node: ElementNode }) {
               disabled={active === 0}
               onClick={() => setPicked(active - 1)}
             >
-              Previous
+              <T context="previous step">Previous</T>
             </button>
-            <span>
-              {active + 1} of {steps.length}
-            </span>
+            <span>{gt`${{ current: active + 1 }} of ${{ total: steps.length }}`}</span>
             <button
               type="button"
               className="g-btn g-btn-secondary"
               disabled={active >= steps.length - 1}
               onClick={() => setPicked(active + 1)}
             >
-              Next
+              <T context="next step">Next</T>
             </button>
           </div>
         </div>

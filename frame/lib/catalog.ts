@@ -480,7 +480,7 @@ export const CATALOG: CatalogEntry[] = [
     group: "Interactive",
     usage:
       '<NewComponent name="SeatMap" props="title seats=[name, status]" brief="When to use it." example={{"title":"…","seats":[["Kim","coming"]]}}>\n…Canvas HTML that reads window.props…\n</NewComponent>',
-    doc: "Proposes a Canvas worth using again as a named component of this project. The body is Canvas HTML that draws everything, its title included, from `window.props` (the tag's props as a JSON object). `example` holds sample props for the preview. The user approves it on the card; until you are told it was approved, its tag does not exist.",
+    doc: "Proposes a Canvas worth using again as a named component of this project. The body is Canvas HTML that draws everything, its title included, from `window.props` (the tag's props as a JSON object). Always give `example`: sample props for the preview, with a real value for every prop. The preview draws the template with exactly these, so without them the card shows an empty frame. The user approves it on the card; until you are told it was approved, its tag does not exist.",
     raw: true,
   },
 ];

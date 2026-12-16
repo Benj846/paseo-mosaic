@@ -5,7 +5,8 @@
  * redrawn as its data streams in.
  */
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useGT } from "gt-react";
+import { useState, type ReactNode } from "react";
 import type { ElementNode } from "./parser.ts";
 import { Legend, fitText, seriesColor, slotter, textWidth, useWidth } from "./chartkit.tsx";
 import {
@@ -109,11 +110,13 @@ function NodeShape({ shape, w, h }: { shape: Shape; w: number; h: number }) {
 }
 
 export function Graph({ node }: { node: ElementNode }) {
+  const gt = useGT();
+  const other = gt({ context: "everything else in a list or chart" })`Other`;
   const direction = oneOf(node.props.direction, ["down", "right"] as const);
   const [hover, setHover] = useState<string | null>(null);
 
-  const model = useMemo(() => {
-    const groups = slotter();
+  const model = (() => {
+    const groups = slotter(other);
     const nodes = new Map<string, GNode>();
     const add = (it: Record<string, unknown>) => {
       const id = str(it.id ?? it.label ?? it.name).trim();
@@ -168,7 +171,7 @@ export function Graph({ node }: { node: ElementNode }) {
       nodeGap: direction === "right" ? 18 : 28,
     });
     return { nodes, edges, layout, groups: groups.names };
-  }, [node.props.nodes, node.props.edges, direction]);
+  })();
 
   const { nodes, edges, layout } = model;
   if (!nodes.size) return <div className="g-skeleton" style={{ height: 120 }} />;
@@ -290,7 +293,7 @@ export function Graph({ node }: { node: ElementNode }) {
                 className={`g-node g-node-${n.tone}${hover != null && !near.has(n.id) ? " is-dim" : ""}${hover === n.id ? " is-hover" : ""}`}
                 onMouseEnter={() => setHover(n.id)}
               >
-                <title>{n.note ? `${n.label} — ${n.note}` : n.label}</title>
+                <title>{n.note ? `${n.label}: ${n.note}` : n.label}</title>
                 <NodeShape shape={n.shape} w={n.w} h={n.h} />
                 {n.group != null && (
                   <circle
@@ -345,7 +348,7 @@ export function Sequence({ node }: { node: ElementNode }) {
   const [ref, measured] = useWidth<HTMLDivElement>();
   const numbered = flag(node.props.numbered);
 
-  const model = useMemo(() => {
+  const model = (() => {
     const actors: { id: string; label: string }[] = [];
     const index = (name: unknown): number => {
       const id = str(name).trim();
@@ -393,7 +396,7 @@ export function Sequence({ node }: { node: ElementNode }) {
     }
     for (const r of rows) if (r.b < 0) r.b = actors.length - 1;
     return { actors, rows };
-  }, [node.props.actors, node.props.messages, numbered]);
+  })();
 
   const { actors, rows } = model;
   if (!actors.length) return <div className="g-skeleton" style={{ height: 120 }} />;
@@ -412,12 +415,12 @@ export function Sequence({ node }: { node: ElementNode }) {
   const W = col * actors.length;
   const x = (i: number) => col * (i + 0.5);
   const head = 34;
+  const placed: ((typeof rows)[number] & { y: number })[] = [];
   let y = head + 16;
-  const placed = rows.map((r) => {
-    const top = y;
+  for (const r of rows) {
+    placed.push({ ...r, y });
     y += r.type === "note" ? 36 : r.a === r.b ? 46 : 38;
-    return { ...r, y: top };
-  });
+  }
   const H = y + 10;
 
   return (
@@ -450,6 +453,7 @@ export function Sequence({ node }: { node: ElementNode }) {
               const x0 = x(r.a) - col / 2 + 14;
               const w = x(r.b) - x(r.a) + col - 28;
               return (
+                // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
                 <g key={i} className={`g-seq-note g-node-${r.tone}`}>
                   <rect x={x0} y={r.y} width={w} height={24} rx={5} className="g-node-shape" />
                   <text
@@ -473,6 +477,7 @@ export function Sequence({ node }: { node: ElementNode }) {
               const y0 = r.y + 10;
               const y1 = r.y + 34;
               return (
+                // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
                 <g key={i} className={cls}>
                   <path d={`M${x0},${y0} H${x0 + side * 26} V${y1} H${x0 + side * 2}`} />
                   <Head tip={{ x: x0 + side, y: y1 }} dir={side === 1 ? -1 : 1} open={open} />
@@ -493,6 +498,7 @@ export function Sequence({ node }: { node: ElementNode }) {
             const x1 = x(r.b);
             const ly = r.y + 26;
             return (
+              // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
               <g key={i} className={cls}>
                 <text x={(x0 + x1) / 2} y={r.y + 14} textAnchor="middle" className="g-edge-label">
                   {fitText(r.text, Math.abs(x1 - x0) - 20, NOTE_FONT)}
@@ -542,7 +548,7 @@ export function Tree({ node }: { node: ElementNode }) {
   // Only what the reader toggled is stored, so the default (`depth`) still applies to nodes that stream in later.
   const [touched, setTouched] = useState<Record<string, boolean>>({});
 
-  const model = useMemo(() => {
+  const model = (() => {
     const build = (raw: unknown, path: string, depth: number): TreeInput<TNode> | null => {
       const it =
         typeof raw === "string" || typeof raw === "number"
@@ -583,7 +589,7 @@ export function Tree({ node }: { node: ElementNode }) {
       siblingGap: direction === "right" ? 8 : 14,
       levelGap: direction === "right" ? 34 : 30,
     });
-  }, [node.props.data, node.props.items, direction, depthLimit, touched]);
+  })();
 
   if (!model.nodes.length) return <div className="g-skeleton" style={{ height: 120 }} />;
   const pad = 6;
@@ -616,7 +622,7 @@ export function Tree({ node }: { node: ElementNode }) {
             const mark = d.kids ? 20 : 0;
             const body = (
               <>
-                <title>{d.note ? `${d.label} — ${d.note}` : d.label}</title>
+                <title>{d.note ? `${d.label}: ${d.note}` : d.label}</title>
                 <rect className="g-node-shape" width={n.w} height={n.h} rx={7} />
                 <text
                   x={12}
@@ -690,9 +696,10 @@ interface Column {
 }
 
 export function Schema({ node }: { node: ElementNode }) {
+  const gt = useGT();
   const [hover, setHover] = useState<string | null>(null);
 
-  const model = useMemo(() => {
+  const model = (() => {
     const tables = new Map<
       string,
       { name: string; note?: string; columns: Column[]; hidden: number; w: number; h: number }
@@ -744,7 +751,7 @@ export function Schema({ node }: { node: ElementNode }) {
       { direction: "right", rankGap: 64, nodeGap: 22 },
     );
     return { tables, links, layout };
-  }, [node.props.tables]);
+  })();
 
   const { tables, links, layout } = model;
   if (!tables.size) return <div className="g-skeleton" style={{ height: 120 }} />;
@@ -812,7 +819,7 @@ export function Schema({ node }: { node: ElementNode }) {
                     dy="0.34em"
                     className="g-node-note"
                   >
-                    + {t.hidden} more
+                    {gt`+ ${{ count: t.hidden }} more`}
                   </text>
                 )}
                 {/* The outline is drawn last, so the header fill cannot cover half of its stroke. */}

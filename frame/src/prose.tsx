@@ -1,11 +1,7 @@
 // @ts-nocheck -- ported from Mosaic, which is not built with noUncheckedIndexedAccess; strict typing is a follow-up.
 /**
- * Prose: the text between components.
- *
- * Supports the small set of inline marks the agent is told about (code, bold,
- * italic, links, short lists). It also degrades gracefully when a model falls
- * back to markdown habits — headings, fences and pipe tables are rendered with
- * the same components a tag would have produced, never as raw syntax.
+ * The text between components: the inline marks the agent is told about, and what models fall back
+ * to (headings, fences, pipe tables), drawn with the component a tag would have produced.
  */
 
 import { Fragment, memo, type ReactNode } from "react";
@@ -181,10 +177,12 @@ export const Prose = memo(function Prose({ text }: { text: string }) {
       {blocks.map((b, i) => {
         switch (b.t) {
           case "p":
+            // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
             return <p key={i}>{renderInline(b.text)}</p>;
           case "h":
             return (
               <div
+                // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
                 key={i}
                 className={`g-heading g-h${Math.min(b.level, 3)}`}
                 role="heading"
@@ -194,37 +192,43 @@ export const Prose = memo(function Prose({ text }: { text: string }) {
               </div>
             );
           case "hr":
+            // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
             return <hr key={i} className="g-hr" />;
           case "quote":
             return (
+              // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
               <blockquote key={i} className="g-quote">
                 {renderInline(b.text)}
               </blockquote>
             );
           case "code":
+            // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
             return <CodeBlock key={i} code={b.code} lang={b.lang} streaming={b.open} />;
           case "table":
+            // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
             return <TableView key={i} columns={b.columns} rows={b.rows} />;
-          case "list": {
-            let n = 0;
+          case "list":
             return (
+              // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
               <div key={i} className="g-list" role="list">
                 {b.items.map((it, j) => (
                   <div
+                    // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
                     key={j}
                     className="g-li"
                     role="listitem"
                     style={{ marginLeft: it.depth * 18 }}
                   >
                     <span className={it.marker ? "g-li-num" : "g-li-dot"}>
-                      {it.marker ? `${++n}.` : ""}
+                      {it.marker
+                        ? `${b.items.slice(0, j + 1).filter((x) => x.marker).length}.`
+                        : ""}
                     </span>
                     <span>{renderInline(it.text)}</span>
                   </div>
                 ))}
               </div>
             );
-          }
         }
       })}
     </>

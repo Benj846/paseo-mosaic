@@ -5,7 +5,8 @@
  * columns, data as a tree) so a reply is not limited to cards and tables.
  */
 
-import { Fragment, useMemo, useState, type ReactNode } from "react";
+import { T, part, plural, useGT } from "gt-react";
+import { Fragment, useState, type ReactNode } from "react";
 import type { ElementNode } from "./parser.ts";
 import { parseRelaxed } from "./relaxed.ts";
 import { renderNodes } from "./render.tsx";
@@ -23,6 +24,7 @@ const asRecords = (v: unknown, key: string): Record<string, unknown>[] =>
 // ── Accordion ───────────────────────────────────────────────────────────────
 
 export function Accordion({ node }: { node: ElementNode }) {
+  const gt = useGT();
   const sections = elements(node, "Section");
   const multiple = flag(node.props.multiple);
   // Only what the reader has toggled is stored, so sections that stream in later still honour their own `open`.
@@ -41,6 +43,7 @@ export function Accordion({ node }: { node: ElementNode }) {
         const t = tone(s.props.tone);
         const badge = opt(s.props.badge);
         return (
+          // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
           <div key={i} className={`g-acc-item${open ? " is-open" : ""}`}>
             <button
               type="button"
@@ -50,7 +53,7 @@ export function Accordion({ node }: { node: ElementNode }) {
             >
               <span className={`g-fold-mark${open ? " is-open" : ""}`} aria-hidden />
               <span className="g-acc-title">
-                <Inline text={str(s.props.title, `Section ${i + 1}`)} />
+                <Inline text={str(s.props.title, gt`Section ${{ number: i + 1 }}`)} />
               </span>
               {badge && <span className={`g-badge g-tone-${t}`}>{badge}</span>}
             </button>
@@ -84,6 +87,7 @@ export function Timeline({ node }: { node: ElementNode }) {
   return (
     <ol className="g-timeline">
       {items.map((it, i) => (
+        // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
         <li key={i} className={`g-tl-item g-tl-${tone(it.tone)}`}>
           <span className="g-tl-time">{str(it.time)}</span>
           <span className="g-tl-dot" aria-hidden />
@@ -110,6 +114,7 @@ export function Badges({ node }: { node: ElementNode }) {
   return (
     <div className={`g-badges g-badges-${variant}`}>
       {asRecords(node.props.items, "text").map((it, i) => (
+        // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
         <span key={i} className={`g-badge g-tone-${tone(it.tone)}`}>
           {variant === "dot" && <i aria-hidden />}
           <span>{str(it.text ?? it.label)}</span>
@@ -145,6 +150,7 @@ export function Quote({ node }: { node: ElementNode }) {
 // ── Image ───────────────────────────────────────────────────────────────────
 
 export function ImageBlock({ node }: { node: ElementNode }) {
+  const gt = useGT();
   const src = safeSrc(node.props.src);
   const href = safeHref(node.props.href);
   const caption = opt(node.props.caption);
@@ -155,9 +161,16 @@ export function ImageBlock({ node }: { node: ElementNode }) {
       : undefined;
   const [failed, setFailed] = useState(false);
   // While the tag is still streaming in, `src` may be half-written: show nothing rather than a broken picture.
-  if (!src) return node.streaming ? null : <div className="g-image-missing">No image</div>;
+  if (!src)
+    return node.streaming ? null : (
+      <div className="g-image-missing">
+        <T>No image</T>
+      </div>
+    );
   const img = failed ? (
-    <div className="g-image-missing">Could not load {alt || "image"}</div>
+    <div className="g-image-missing">
+      {alt ? gt`Could not load ${{ name: alt }}` : gt`Could not load image`}
+    </div>
   ) : (
     <img
       src={src}
@@ -188,12 +201,14 @@ export function ImageBlock({ node }: { node: ElementNode }) {
 // ── Compare ─────────────────────────────────────────────────────────────────
 
 export function Compare({ node }: { node: ElementNode }) {
+  const gt = useGT();
   const { send, disabled } = useGenUI();
   const [picked, setPicked] = useState<number | null>(null);
   const options = elements(node, "Option");
   const locked = disabled || node.streaming || picked != null;
   const points = (v: unknown, kind: "pro" | "con") =>
     list(v).map((p, k) => (
+      // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
       <li key={`${kind}${k}`} className={`g-cmp-${kind}`}>
         <span aria-hidden>{kind === "pro" ? "+" : "−"}</span>
         <span>
@@ -212,13 +227,14 @@ export function Compare({ node }: { node: ElementNode }) {
         const recommended = flag(o.props.recommended);
         return (
           <section
+            // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
             key={i}
             className={`g-card g-cmp-option${recommended ? " is-recommended" : ""}${picked === i ? " is-picked" : ""}`}
           >
             <header className="g-card-head">
               <span className="g-card-headings">
                 <span className="g-card-title">
-                  <Inline text={str(o.props.title, `Option ${i + 1}`)} />
+                  <Inline text={str(o.props.title, gt`Option ${{ number: i + 1 }}`)} />
                 </span>
                 {o.props.subtitle != null && (
                   <span className="g-card-subtitle">
@@ -226,7 +242,11 @@ export function Compare({ node }: { node: ElementNode }) {
                   </span>
                 )}
               </span>
-              {recommended && <span className="g-badge g-tone-info">Recommended</span>}
+              {recommended && (
+                <span className="g-badge g-tone-info">
+                  <T>Recommended</T>
+                </span>
+              )}
             </header>
             {body.length > 0 && <div className="g-flow">{body}</div>}
             {(list(o.props.pros).length > 0 || list(o.props.cons).length > 0) && (
@@ -245,7 +265,7 @@ export function Compare({ node }: { node: ElementNode }) {
                   send(message);
                 }}
               >
-                {picked === i ? "Chosen" : "Choose this"}
+                {picked === i ? gt`Chosen` : gt`Choose this`}
               </button>
             )}
           </section>
@@ -263,6 +283,7 @@ export function Flow({ node }: { node: ElementNode }) {
   return (
     <div className={`g-flowchart g-flowchart-${direction}`} role="list">
       {items.map((it, i) => (
+        // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
         <Fragment key={i}>
           {i > 0 && (
             <div className="g-flow-edge" aria-hidden={it.edge == null}>
@@ -289,20 +310,25 @@ export function Flow({ node }: { node: ElementNode }) {
 // ── Board ───────────────────────────────────────────────────────────────────
 
 export function Board({ node }: { node: ElementNode }) {
+  const gt = useGT();
   const columns = records(node.props.columns);
   return (
     <div className="g-board">
       {columns.map((col, i) => {
         const cards = asRecords(col.items, "title");
         return (
+          // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
           <section key={i} className="g-board-col">
             <header className={`g-board-head g-tone-${tone(col.tone)}`}>
               <i aria-hidden />
-              <span className="g-board-title">{str(col.title, `Column ${i + 1}`)}</span>
+              <span className="g-board-title">
+                {str(col.title, gt`Column ${{ number: i + 1 }}`)}
+              </span>
               <span className="g-board-count">{cards.length}</span>
             </header>
             <div className="g-board-cards">
               {cards.map((c, k) => (
+                // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
                 <div key={k} className={`g-board-card g-flow-${tone(c.tone)}`}>
                   <div>
                     <Inline text={c.title ?? c.label} />
@@ -317,7 +343,11 @@ export function Board({ node }: { node: ElementNode }) {
                   )}
                 </div>
               ))}
-              {cards.length === 0 && <div className="g-board-empty">Nothing here</div>}
+              {cards.length === 0 && (
+                <div className="g-board-empty">
+                  <T>Nothing here</T>
+                </div>
+              )}
             </div>
           </section>
         );
@@ -354,10 +384,12 @@ export function Links({ node }: { node: ElementNode }) {
         );
         // A URL that is not http(s) is shown as text, never as something to click.
         return href ? (
+          // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
           <a key={i} className="g-link" href={href} target="_blank" rel="noreferrer">
             {inner}
           </a>
         ) : (
+          // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
           <div key={i} className="g-link">
             {inner}
           </div>
@@ -388,6 +420,7 @@ function JsonNode({
   depth: number;
   expand: number;
 }) {
+  const gt = useGT();
   const isBranch = value !== null && typeof value === "object";
   const [open, setOpen] = useState(depth < expand);
   const key = label != null && <span className="g-json-key">{label}: </span>;
@@ -403,9 +436,10 @@ function JsonNode({
   const entries: [string, unknown][] = isArray
     ? (value as unknown[]).map((v, i) => [String(i), v])
     : Object.entries(value as Record<string, unknown>);
+  const count = entries.length;
   const summary = isArray
-    ? `[ ${entries.length} ${entries.length === 1 ? "item" : "items"} ]`
-    : `{ ${entries.length} ${entries.length === 1 ? "key" : "keys"} }`;
+    ? `[ ${gt`${plural({ count }, { one: part`${{ count }} item`, other: part`${{ count }} items` })}`} ]`
+    : `{ ${gt`${plural({ count }, { one: part`${{ count }} key`, other: part`${{ count }} keys` })}`} }`;
   let rows: ReactNode = null;
   if (open) {
     // Very long arrays are capped so one huge response cannot stall the page.
@@ -423,7 +457,7 @@ function JsonNode({
         ))}
         {entries.length > shown.length && (
           <div className="g-json-row g-json-null" style={{ paddingLeft: (depth + 1) * 16 + 16 }}>
-            … {entries.length - shown.length} more
+            {gt`… ${{ count: entries.length - shown.length }} more`}
           </div>
         )}
       </>
@@ -457,14 +491,14 @@ function JsonNode({
 export function Json({ node }: { node: ElementNode }) {
   const raw = (node.raw ?? "").trim();
   // The relaxed parser accepts a value that is still arriving, so the tree grows while it streams.
-  const value = useMemo(() => {
+  const value = (() => {
     if (!raw) return undefined;
     try {
       return JSON.parse(raw) as unknown;
     } catch {
       return parseRelaxed(raw).value;
     }
-  }, [raw]);
+  })();
   const depth =
     Number.isFinite(Number(node.props.depth)) && node.props.depth !== true
       ? Math.max(Number(node.props.depth), 0)

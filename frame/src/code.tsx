@@ -1,5 +1,6 @@
 // @ts-nocheck -- ported from Mosaic, which is not built with noUncheckedIndexedAccess; strict typing is a follow-up.
-import { memo, useMemo, useState, type ReactNode } from "react";
+import { useGT } from "gt-react";
+import { memo, useState, type ReactNode } from "react";
 import hljs from "highlight.js/lib/common";
 
 const ALIASES: Record<string, string> = {
@@ -65,6 +66,7 @@ function highlight(code: string, lang: string): string | null {
 }
 
 export function CopyButton({ text }: { text: string }) {
+  const gt = useGT();
   const [copied, setCopied] = useState(false);
   return (
     <button
@@ -77,7 +79,7 @@ export function CopyButton({ text }: { text: string }) {
         });
       }}
     >
-      {copied ? "Copied" : "Copy"}
+      {copied ? gt`Copied` : gt`Copy`}
     </button>
   );
 }
@@ -133,8 +135,9 @@ export const CodeBlock = memo(function CodeBlock({
   highlight: marks,
   wrap,
 }: CodeProps) {
+  const gt = useGT();
   const language = lang || langFromPath(file);
-  const html = useMemo(() => highlight(code, language), [code, language]);
+  const html = highlight(code, language);
   const count = code.split("\n").length;
   const gutter = !wrap && (lines || (marks?.length ?? 0) > 0);
   const marked = new Set(marks);
@@ -142,7 +145,13 @@ export const CodeBlock = memo(function CodeBlock({
     html != null ? <code dangerouslySetInnerHTML={{ __html: html }} /> : <code>{code}</code>;
   return (
     <Panel
-      label={file ? <span className="g-file">{file}</span> : language || "text"}
+      label={
+        file ? (
+          <span className="g-file">{file}</span>
+        ) : (
+          language || gt({ context: "code block without a language" })`text`
+        )
+      }
       meta={file && language ? language : undefined}
       actions={<CopyButton text={code} />}
     >
@@ -289,7 +298,7 @@ export const DiffView = memo(function DiffView({
   file?: string;
   view?: "unified" | "split";
 }) {
-  const parsed = useMemo(() => parseDiff(diff), [diff]);
+  const parsed = parseDiff(diff);
   const name = file ?? parsed.file;
   const meta = (
     <>
@@ -303,10 +312,12 @@ export const DiffView = memo(function DiffView({
         <div className="g-diff g-diff-split">
           {toSplit(parsed.lines).map((row, i) =>
             "hunk" in row ? (
+              // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
               <div key={i} className="g-diff-hunk">
                 {row.hunk || "⋯"}
               </div>
             ) : (
+              // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
               <div key={i} className="g-diff-row">
                 <SplitSide line={row.left} side="old" />
                 <SplitSide line={row.right} side="new" />
@@ -322,10 +333,12 @@ export const DiffView = memo(function DiffView({
       <div className="g-diff">
         {parsed.lines.map((l, i) =>
           l.kind === "hunk" ? (
+            // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
             <div key={i} className="g-diff-hunk">
               {l.text || "⋯"}
             </div>
           ) : (
+            // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
             <div key={i} className={`g-diff-line g-diff-${l.kind}`}>
               <span className="g-diff-no">{l.oldNo ?? ""}</span>
               <span className="g-diff-no">{l.newNo ?? ""}</span>
@@ -365,7 +378,6 @@ export function replacementDiff(before: string, after: string): string {
 
 // ── Terminal ────────────────────────────────────────────────────────────────
 
-// eslint-disable-next-line no-control-regex
 const ANSI = /\u001b\[[0-9;?]*[ -/]*[@-~]/g;
 
 export const TerminalView = memo(function TerminalView({
@@ -379,11 +391,12 @@ export const TerminalView = memo(function TerminalView({
   command?: string;
   streaming?: boolean;
 }) {
+  const gt = useGT();
   const clean = text.replace(ANSI, "");
   return (
     <Panel
       className="g-terminal"
-      label={title || "Terminal"}
+      label={title || gt`Terminal`}
       actions={<CopyButton text={command ? `${command}\n${clean}` : clean} />}
     >
       <pre className="g-code g-term-body">

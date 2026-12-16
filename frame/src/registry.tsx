@@ -1,9 +1,10 @@
 // @ts-nocheck -- ported from Mosaic, which is not built with noUncheckedIndexedAccess; strict typing is a follow-up.
 /**
  * Maps every catalog name to the React component that renders it.
- * (The catalog itself — names, usage, docs — lives in shared/catalog.ts.)
+ * (The catalog itself, with names, usage and docs, lives in packages/genui.)
  */
 
+import { T, Var, select, useGT } from "gt-react";
 import { Fragment, useState, type ComponentType, type ReactNode } from "react";
 import { dedent, type ElementNode } from "./parser.ts";
 import { renderNodes } from "./render.tsx";
@@ -133,6 +134,7 @@ function Grid({ node }: { node: ElementNode }) {
 }
 
 function Tabs({ node }: { node: ElementNode }) {
+  const gt = useGT();
   const tabs = elements(node, "Tab");
   const [active, setActive] = useState(0);
   const current = tabs[Math.min(active, tabs.length - 1)];
@@ -150,7 +152,7 @@ function Tabs({ node }: { node: ElementNode }) {
             className={t === current ? "is-on" : ""}
             onClick={() => setActive(i)}
           >
-            <Inline text={str(t.props.label, `Tab ${i + 1}`)} />
+            <Inline text={str(t.props.label, gt`Tab ${{ number: i + 1 }}`)} />
           </button>
         ))}
       </div>
@@ -187,6 +189,7 @@ function Stat({ node }: { node: ElementNode }) {
   const t = tone(node.props.tone);
   const delta = opt(node.props.delta);
   const variant = oneOf(node.props.variant, ["card", "plain"] as const);
+  const gt = useGT();
   const trend = oneOf(node.props.trend, ["", "up", "down", "flat"] as const);
   const spark = list(node.props.spark).map(Number).filter(Number.isFinite);
   return (
@@ -196,7 +199,13 @@ function Stat({ node }: { node: ElementNode }) {
         {str(node.props.value, "-")}
         {(delta || trend) && (
           <span className={`g-stat-delta g-tone-${t}`}>
-            {trend && <span aria-label={`trending ${trend}`}>{TREND_ICON[trend]} </span>}
+            {trend && (
+              <span
+                aria-label={gt`${select({ trend }, { up: "trending up", down: "trending down", other: "steady" })}`}
+              >
+                {TREND_ICON[trend]}{" "}
+              </span>
+            )}
             {delta}
           </span>
         )}
@@ -221,6 +230,7 @@ const STEP_ICON: Record<string, ReactNode> = {
 };
 
 function Steps({ node }: { node: ElementNode }) {
+  const gt = useGT();
   const steps = elements(node, "Step");
   const variant = oneOf(node.props.variant, ["vertical", "horizontal", "compact"] as const);
   return (
@@ -236,7 +246,7 @@ function Steps({ node }: { node: ElementNode }) {
             <span className="g-step-mark">{STEP_ICON[status] || i + 1}</span>
             <div className="g-step-body">
               <div className="g-step-title">
-                <Inline text={str(s.props.title, `Step ${i + 1}`)} />
+                <Inline text={str(s.props.title, gt`Step ${{ number: i + 1 }}`)} />
               </div>
               {body.length > 0 && <div className="g-flow g-step-detail">{body}</div>}
             </div>
@@ -309,6 +319,7 @@ const CHECK_ICON: Record<string, ReactNode> = {
 const unnamedChecklist = (first: string) => `${UNNAMED}"${first.slice(0, 45)}"`;
 
 function Checklist({ node }: { node: ElementNode }) {
+  const gt = useGT();
   const tickable = flag(node.props.tickable);
   // Only the reader's own changes are kept, so items still streaming in keep the state the model gave them.
   const rows = records(node.props.items);
@@ -347,14 +358,11 @@ function Checklist({ node }: { node: ElementNode }) {
       )}
     </span>
   );
-  let lastGroup: string | undefined;
   return (
     <ul className={`g-checklist${tickable ? " is-tickable" : ""}`}>
       {items.map(({ it, status }, i) => {
         const group = opt(it.group);
-        const heading = group && group !== lastGroup ? group : null;
-        // oxlint-disable-next-line react/immutability -- forward reference inside a function that runs after render
-        lastGroup = group;
+        const heading = group && group !== opt(items[i - 1]?.it.group) ? group : null;
         return (
           // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
           <Fragment key={i}>
@@ -382,7 +390,7 @@ function Checklist({ node }: { node: ElementNode }) {
       })}
       {tickable && items.length > 0 && (
         <li className="g-checklist-count">
-          {items.filter((x) => x.status === "done").length} of {items.length} done
+          {gt`${{ done: items.filter((x) => x.status === "done").length }} of ${{ total: items.length }} done`}
         </li>
       )}
     </ul>
@@ -609,12 +617,24 @@ const Update = ({ node }: { node: ElementNode }) => {
   if (patches?.[id] && ids && !ids.has(id))
     return (
       <div className="g-update-note">
-        Nothing here is called <code>{id}</code>, so this update changed nothing.
+        <T>
+          Nothing here is called{" "}
+          <code>
+            <Var>{id}</Var>
+          </code>
+          , so this update changed nothing.
+        </T>
       </div>
     );
   return (
     <div className="g-update-note">
-      ↻ Updated <code>{id}</code>
+      ↻{" "}
+      <T context="this reply changed an earlier component">
+        Updated{" "}
+        <code>
+          <Var>{id}</Var>
+        </code>
+      </T>
     </div>
   );
 };

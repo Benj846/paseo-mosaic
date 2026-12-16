@@ -3,6 +3,7 @@
  * from here is shown to the reader; the server still runs only commands the agent ran in the thread.
  */
 
+import { T, useGT } from "gt-react";
 import { useState } from "react";
 import type { LiveControl, PinInput } from "./context.tsx";
 
@@ -51,6 +52,7 @@ export function LiveBar({
   what: PinInput;
   canPin?: boolean;
 }) {
+  const gt = useGT();
   const [asking, setAsking] = useState(false);
 
   const refresh = () => {
@@ -68,9 +70,10 @@ export function LiveBar({
           onClick={refresh}
           disabled={live.busy}
           // oxlint-disable-next-line t3code/no-native-title-tooltip -- short hint on a button; exported replies have no tooltip provider
-          title="Run the command again and update this with its output"
+          title={gt`Run the command again and update this with its output`}
         >
-          {live.busy ? <i className="g-spinner" /> : "↻"} Refresh
+          {live.busy ? <i className="g-spinner" /> : "↻"}{" "}
+          <T context="verb, runs the command again">Refresh</T>
         </button>
         {canPin && (
           <button
@@ -78,13 +81,16 @@ export function LiveBar({
             className="g-btn g-btn-ghost"
             onClick={() => live.pin(what)}
             // oxlint-disable-next-line t3code/no-native-title-tooltip -- short hint on a button; exported replies have no tooltip provider
-            title={live.pinned ? "Open the board" : "Keep this on the board"}
+            title={live.pinned ? gt`Open the board` : gt`Keep this on the board`}
           >
-            {live.pinned ? "▣ Pinned" : "▢ Pin"}
+            {live.pinned ? "▣" : "▢"}{" "}
+            {live.pinned
+              ? gt({ context: "already on the board" })`Pinned`
+              : gt({ context: "verb, keeps it on the board" })`Pin`}
           </button>
         )}
         {live.at != null && !live.error && (
-          <span className="g-live-time">Updated {clockTime(live.at)}</span>
+          <span className="g-live-time">{gt`Updated ${{ time: clockTime(live.at) }}`}</span>
         )}
         {live.error && (
           <span className="g-live-error" role="alert">
@@ -93,8 +99,8 @@ export function LiveBar({
         )}
       </div>
       {asking && (
-        <div className="g-live-ask" role="group" aria-label="Allow this command to run">
-          <span>Run this in {live.cwd}?</span>
+        <div className="g-live-ask" role="group" aria-label={gt`Allow this command to run`}>
+          <span>{gt`Run this in ${{ folder: live.cwd }}?`}</span>
           <code>{source}</code>
           <button
             type="button"
@@ -105,10 +111,10 @@ export function LiveBar({
               live.refresh();
             }}
           >
-            Run
+            <T context="verb, runs a command">Run</T>
           </button>
           <button type="button" className="g-btn g-btn-ghost" onClick={() => setAsking(false)}>
-            Cancel
+            <T>Cancel</T>
           </button>
         </div>
       )}

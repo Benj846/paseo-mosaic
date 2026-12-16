@@ -1,6 +1,7 @@
 // @ts-nocheck -- ported from Mosaic, which is not built with noUncheckedIndexedAccess; strict typing is a follow-up.
 import "./genui.css";
-import { Component, memo, useMemo, type ReactNode } from "react";
+import { T, Var, useGT } from "gt-react";
+import { Component, memo, type ReactNode } from "react";
 import { expandRows } from "../lib/express.ts";
 import { withProps } from "../lib/state.ts";
 import { dedent, parseGenUI, type ElementNode, type UINode } from "./parser.ts";
@@ -20,7 +21,13 @@ class Boundary extends Component<{ name: string; children: ReactNode }, { failed
   }
   render() {
     if (this.state.failed)
-      return <div className="g-broken">Couldn’t render this {this.props.name}.</div>;
+      return (
+        <div className="g-broken">
+          <T>
+            Couldn’t render this <Var>{this.props.name}</Var>.
+          </T>
+        </div>
+      );
     return this.props.children;
   }
 }
@@ -47,13 +54,12 @@ function Element({ node }: { node: ElementNode }) {
   const refreshed = live?.props;
   const later = id && refreshed ? live?.later?.[id] : undefined;
 
-  // oxlint-disable-next-line t3code/no-manual-memo -- kept as written: it runs per streamed token and was checked in the app
-  const shown = useMemo<ElementNode>(() => {
+  const shown = ((): ElementNode => {
     if (!patch && !refreshed) return node;
     const props = { ...node.props, ...patch, ...refreshed, ...later };
     expandRows(node.name, props);
     return { ...node, props };
-  }, [node, patch, refreshed, later]);
+  })();
 
   const C = REGISTRY[node.name];
   const custom = C ? undefined : g.custom?.[node.name];
@@ -121,16 +127,20 @@ export const GenUI = memo(function GenUI({
   source: string;
   streaming: boolean;
 }) {
+  const gt = useGT();
   const { custom } = useGenUI();
   // The names change when the reader approves a component, so a reply written before then is read again.
-  // oxlint-disable-next-line t3code/no-manual-memo -- kept as written: it runs per streamed token and was checked in the app
-  const names = useMemo(() => new Set(Object.keys(custom ?? {})), [custom]);
-  // oxlint-disable-next-line t3code/no-manual-memo -- kept as written: it runs per streamed token and was checked in the app
-  const nodes = useMemo(() => parseGenUI(source, !streaming, names), [source, streaming, names]);
+  const names = new Set(Object.keys(custom ?? {}));
+  const nodes = parseGenUI(source, !streaming, names);
   return (
     <div className="genui g-flow">
       {renderNodes(nodes)}
-      {streaming && <span className="g-stream-dot" aria-label="Writing" />}
+      {streaming && (
+        <span
+          className="g-stream-dot"
+          aria-label={gt({ context: "the agent is still writing" })`Writing`}
+        />
+      )}
     </div>
   );
 });

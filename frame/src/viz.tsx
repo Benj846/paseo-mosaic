@@ -4,7 +4,8 @@
  * tree by cost (Flame), and items placed on two judgement axes (Quadrant).
  */
 
-import { useMemo, useState } from "react";
+import { T, part, plural, useGT } from "gt-react";
+import { useState } from "react";
 import type { ElementNode } from "./parser.ts";
 import {
   Legend,
@@ -57,10 +58,12 @@ function dateTicks(min: number, max: number): number[] {
 }
 
 export function Gantt({ node }: { node: ElementNode }) {
+  const gt = useGT();
+  const other = gt({ context: "everything else in a list or chart" })`Other`;
   const unit = opt(node.props.unit);
   const [hover, setHover] = useState<number | null>(null);
 
-  const model = useMemo(() => {
+  const model = (() => {
     const rows = rowsOf(node.props.items);
     const isNumber = (v: unknown) =>
       typeof v === "number" || /^\s*-?[\d.,]+\s*$/.test(String(v ?? ""));
@@ -70,7 +73,7 @@ export function Gantt({ node }: { node: ElementNode }) {
       return v != null && !isNumber(v) && Number.isFinite(Date.parse(String(v)));
     });
     const parse = (v: unknown) => (dates ? Date.parse(String(v)) : isNumber(v) ? toNumber(v) : NaN);
-    const groups = slotter();
+    const groups = slotter(other);
     const byId = new Map<string, Record<string, unknown>>();
     for (const r of rows) byId.set(str(r.id ?? r.label), r);
     const depthOf = (r: Record<string, unknown>) => {
@@ -115,7 +118,7 @@ export function Gantt({ node }: { node: ElementNode }) {
       max = ticks[ticks.length - 1];
     }
     return { spans, dates, min, max, ticks, groups: groups.names };
-  }, [node.props.items]);
+  })();
 
   if (!model) return <div className="g-skeleton" style={{ height: 120 }} />;
   const { spans, dates, min, max, ticks } = model;
@@ -124,7 +127,7 @@ export function Gantt({ node }: { node: ElementNode }) {
   const length = (s: Span) => {
     if (!dates) return withUnit(s.end - s.start, unit);
     const days = Math.round((s.end - s.start) / DAY);
-    return `${days} ${days === 1 ? "day" : "days"}`;
+    return gt`${plural({ count: days }, { one: part`${{ count: days }} day`, other: part`${{ count: days }} days` })}`;
   };
   const shown = hover != null ? spans[hover] : null;
 
@@ -155,10 +158,12 @@ export function Gantt({ node }: { node: ElementNode }) {
           const side = left + width < 82 ? "after" : left > 18 ? "before" : "none";
           return (
             <div
+              // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
               key={i}
               className={`g-gantt-row${hover === i ? " is-hover" : ""}`}
               onMouseEnter={() => setHover(i)}
             >
+              {/* oxlint-disable-next-line t3code/no-native-title-tooltip -- full text of a clipped label; a chart has too many for a tooltip each */}
               <div className="g-gantt-label" style={{ paddingLeft: s.depth * 14 }} title={s.label}>
                 {TONE_MARK[s.tone] && <b className={`g-tone-${s.tone}`}>{TONE_MARK[s.tone]} </b>}
                 {s.label}
@@ -218,13 +223,15 @@ export function Gantt({ node }: { node: ElementNode }) {
             </b>
             {shown.end !== shown.start && <span className="g-foot-extra">{length(shown)}</span>}
             {shown.progress != null && (
-              <span className="g-foot-extra">{Math.round(shown.progress)}% done</span>
+              <span className="g-foot-extra">
+                {gt`${{ percent: Math.round(shown.progress) }}% done`}
+              </span>
             )}
           </span>
         ) : (
           <span>
-            {spans.length} {spans.length === 1 ? "item" : "items"} · {when(min)} →{" "}
-            {when(dates ? max - DAY : max)}
+            {gt`${plural({ count: spans.length }, { one: part`${{ count: spans.length }} item`, other: part`${{ count: spans.length }} items` })}`}{" "}
+            · {when(min)} → {when(dates ? max - DAY : max)}
           </span>
         )}
       </div>
@@ -249,12 +256,13 @@ interface Frame {
 const MAX_FRAMES = 1500;
 
 export function Flame({ node }: { node: ElementNode }) {
+  const gt = useGT();
   const unit = opt(node.props.unit);
   const variant = oneOf(node.props.variant, ["icicle", "flame"] as const);
   const [zoom, setZoom] = useState<string | null>(null);
   const [hover, setHover] = useState<string | null>(null);
 
-  const frames = useMemo(() => {
+  const frames = (() => {
     interface Raw {
       name: string;
       value: number;
@@ -320,7 +328,7 @@ export function Flame({ node }: { node: ElementNode }) {
     };
     if (root.value > 0) place(root, "0", 0, 0, 1, null);
     return out;
-  }, [node.props.data]);
+  })();
 
   if (!frames.length) return <div className="g-skeleton" style={{ height: 120 }} />;
 
@@ -378,19 +386,25 @@ export function Flame({ node }: { node: ElementNode }) {
           <span>
             {shown.name}
             <b>{withUnit(shown.value, unit)}</b>
-            <span className="g-foot-extra">{fmt((shown.value / root.value) * 100)}% of total</span>
-            <span className="g-foot-extra">self {withUnit(shown.self, unit)}</span>
+            <span className="g-foot-extra">
+              {gt`${{ percent: fmt((shown.value / root.value) * 100) }}% of total`}
+            </span>
+            <span className="g-foot-extra">
+              {gt({
+                context: "time a frame spends in its own code",
+              })`self ${{ value: withUnit(shown.self, unit) }}`}
+            </span>
           </span>
         ) : (
           <span>
             {focus === root
-              ? "Width is total time; a stronger fill means more time in the frame itself. Click a frame to zoom."
-              : `Zoomed into ${focus.name}.`}
+              ? gt`Width is total time; a stronger fill means more time in the frame itself. Click a frame to zoom.`
+              : gt`Zoomed into ${{ name: focus.name }}.`}
           </span>
         )}
         {focus !== root && (
           <button type="button" className="g-copy" onClick={() => setZoom(null)}>
-            Reset zoom
+            <T>Reset zoom</T>
           </button>
         )}
       </div>
@@ -406,7 +420,7 @@ export function Quadrant({ node }: { node: ElementNode }) {
   const xLabel = opt(node.props.xLabel);
   const yLabel = opt(node.props.yLabel);
 
-  const items = useMemo(() => {
+  const items = (() => {
     const rows = rowsOf(node.props.items).filter((r) => r.x != null && r.y != null);
     const peak = Math.max(0, ...rows.flatMap((r) => [toNumber(r.x), toNumber(r.y)]));
     const scale = peak <= 1 ? 1 : peak <= 10 ? 10 : 100;
@@ -418,7 +432,7 @@ export function Quadrant({ node }: { node: ElementNode }) {
       y: clamp(r.y),
       tone: tone(r.tone),
     }));
-  }, [node.props.items]);
+  })();
 
   const shown = hover != null ? items[hover] : null;
   return (
@@ -435,6 +449,7 @@ export function Quadrant({ node }: { node: ElementNode }) {
         ))}
         {items.map((it, i) => (
           <div
+            // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
             key={i}
             className={`g-quad-item${it.x > 62 ? " is-left" : ""}${hover === i ? " is-hover" : ""}${it.tone !== "neutral" ? ` g-quad-${it.tone}` : ""}`}
             style={{ left: `${4 + it.x * 0.92}%`, bottom: `${5 + it.y * 0.9}%` }}

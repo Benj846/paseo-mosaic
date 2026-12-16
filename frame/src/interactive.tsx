@@ -4,6 +4,7 @@
  * next message to the agent — the reply is no longer a dead end.
  */
 
+import { T, useGT } from "gt-react";
 import { useState, type FormEvent } from "react";
 import type { ElementNode } from "./parser.ts";
 import { useGenUI } from "./context.tsx";
@@ -13,6 +14,7 @@ import { renderNodes } from "./render.tsx";
 import { elements as childrenNamed, flag, oneOf, str } from "./util.ts";
 
 export function Choices({ node }: { node: ElementNode }) {
+  const gt = useGT();
   const { send, disabled } = useGenUI();
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [sent, setSent] = useState(false);
@@ -95,7 +97,9 @@ export function Choices({ node }: { node: ElementNode }) {
                 <span className="g-choice-label">
                   <Inline text={c.props.label} />
                   {c.props.recommended === true && (
-                    <span className="g-badge g-tone-info">Recommended</span>
+                    <span className="g-badge g-tone-info">
+                      <T>Recommended</T>
+                    </span>
                   )}
                 </span>
                 {c.props.description != null && (
@@ -116,7 +120,7 @@ export function Choices({ node }: { node: ElementNode }) {
             disabled={locked || !picked.size}
             onClick={confirm}
           >
-            {sent ? "Sent" : `Confirm${picked.size ? ` (${picked.size})` : ""}`}
+            {sent ? gt`Sent` : picked.size ? gt`Confirm (${{ count: picked.size }})` : gt`Confirm`}
           </button>
         </div>
       )}
@@ -160,16 +164,17 @@ export function Actions({ node }: { node: ElementNode }) {
 
 /** A yes/no gate. Both answers are sent back as complete instructions. */
 export function Confirm({ node }: { node: ElementNode }) {
+  const gt = useGT();
   const { send, disabled } = useGenUI();
   const [answer, setAnswer] = useState<"yes" | "no" | null>(null);
   const t = oneOf(node.props.tone, ["warning", "danger", "info"] as const);
   const locked = disabled || node.streaming || answer != null;
-  const yes = str(node.props.confirm, "Confirm");
-  const no = str(node.props.cancel, "Cancel");
+  const yes = str(node.props.confirm, gt`Confirm`);
+  const no = str(node.props.cancel, gt`Cancel`);
   const title = str(node.props.title);
   const body = renderNodes(node.children);
   return (
-    <div className={`g-confirm g-callout-${t}`} role="group" aria-label={title || "Confirmation"}>
+    <div className={`g-confirm g-callout-${t}`} role="group" aria-label={title || gt`Confirmation`}>
       {title && (
         <div className="g-confirm-title">
           <Inline text={title} />
@@ -183,7 +188,7 @@ export function Confirm({ node }: { node: ElementNode }) {
           disabled={locked}
           onClick={() => {
             setAnswer("yes");
-            send(str(node.props.send) || `Yes: ${title || yes}`);
+            send(str(node.props.send) || `Yes: ${title || str(node.props.confirm, "Confirm")}`);
           }}
         >
           {yes}
@@ -237,21 +242,21 @@ const describeValue = (v: FieldValue) =>
         : String(v);
 
 export function Form({ node }: { node: ElementNode }) {
+  const gt = useGT();
   const { send, disabled } = useGenUI();
   const fields = childrenNamed(node, "Field");
+  const nameOf = (f: ElementNode, i: number) => str(f.props.name, `field${i + 1}`);
   const [values, setValues] = usePersisted<Record<string, FieldValue>>(
     idOf(node.props),
     "Form",
     {},
     (raw) => asRecord(raw) as Record<string, FieldValue> | undefined,
     (v) =>
-      // oxlint-disable-next-line react/immutability -- forward reference inside a function that runs after render
       `${str(node.props.title) || "form"}: ${fields.map((f, i) => `${str(f.props.label) || nameOf(f, i)}=${describeValue(v[nameOf(f, i)] ?? initialValue(f))}`).join(", ")}`,
   );
   const [sent, setSent] = useState(false);
   const locked = disabled || sent || node.streaming;
 
-  const nameOf = (f: ElementNode, i: number) => str(f.props.name, `field${i + 1}`);
   const valueOf = (f: ElementNode, i: number) => values[nameOf(f, i)] ?? initialValue(f);
   const update = (name: string, v: FieldValue) => setValues({ ...values, [name]: v });
   const isEmpty = (v: FieldValue) => v === "" || (Array.isArray(v) && v.length === 0);
@@ -424,7 +429,7 @@ export function Form({ node }: { node: ElementNode }) {
       </div>
       <div className="g-actions">
         <button type="submit" className="g-btn g-btn-primary" disabled={locked || missing}>
-          {sent ? "Sent" : str(node.props.submit, "Submit")}
+          {sent ? gt`Sent` : str(node.props.submit, gt`Submit`)}
         </button>
       </div>
     </form>

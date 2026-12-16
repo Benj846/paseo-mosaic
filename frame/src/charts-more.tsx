@@ -1,15 +1,11 @@
 // @ts-nocheck -- ported from Mosaic, which is not built with noUncheckedIndexedAccess; strict typing is a follow-up.
 /**
- * Chart types for data that is not "a value per category": profiles across
- * several axes (radar), stages that lose volume (funnel), parts of a whole by
- * area (treemap), flows between stages (sankey), activity by day (calendar),
- * and the shape of a distribution (histogram bins).
- *
- * Colour follows the same rules as charts.tsx: categorical slots in fixed
- * order for identity, one hue for magnitude, text in text colours.
+ * Chart types for data that is not one value per category. Colour follows charts.tsx: categorical
+ * slots in fixed order for identity, one hue for magnitude, text in text colours.
  */
 
-import { useMemo, useState } from "react";
+import { T, Var, part, plural, useGT } from "gt-react";
+import { useState } from "react";
 import {
   Legend,
   fitText,
@@ -77,6 +73,7 @@ export function RadarChart({ d, unit }: { d: Normalized; unit?: string }) {
               const cos = Math.cos(angle(i));
               const sin = Math.sin(angle(i));
               return (
+                // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
                 <g key={i}>
                   <line
                     x1={cx}
@@ -118,6 +115,7 @@ export function RadarChart({ d, unit }: { d: Normalized; unit?: string }) {
                 />
                 {s.values.map((v, i) => (
                   <circle
+                    // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
                     key={i}
                     cx={at(i, v).x}
                     cy={at(i, v).y}
@@ -154,28 +152,36 @@ export function RadarChart({ d, unit }: { d: Normalized; unit?: string }) {
 // ── Funnel ──────────────────────────────────────────────────────────────────
 
 export function FunnelChart({ d, unit }: { d: Normalized; unit?: string }) {
+  const gt = useGT();
   const values = d.series[0].values.map((v) => Math.max(v, 0));
   const max = Math.max(...values, 0) || 1;
   const first = values[0] || 1;
   return (
     <div className="g-funnel">
       {d.labels.map((label, i) => (
+        // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
         <div key={i} className="g-funnel-row">
+          {/* oxlint-disable-next-line t3code/no-native-title-tooltip -- full text of a clipped label; a chart has too many for a tooltip each */}
           <div className="g-bar-label" title={label}>
             {label}
           </div>
           <div className="g-funnel-track">
             <div
               style={{ width: `${(values[i] / max) * 100}%` }}
+              // oxlint-disable-next-line t3code/no-native-title-tooltip -- full text of a clipped label; a chart has too many for a tooltip each
               title={`${label}: ${withUnit(values[i], unit)}`}
             />
           </div>
           <div className="g-funnel-value">
             <b>{withUnit(values[i], unit)}</b>
-            <span>{i === 0 ? "start" : `${fmt((values[i] / first) * 100)}% of start`}</span>
+            <span>
+              {i === 0
+                ? gt({ context: "first stage of a funnel chart" })`start`
+                : gt`${{ percent: fmt((values[i] / first) * 100) }}% of start`}
+            </span>
             {i > 0 && values[i - 1] > 0 && (
               <span className="g-funnel-step">
-                {fmt((values[i] / values[i - 1]) * 100)}% of previous
+                {gt`${{ percent: fmt((values[i] / values[i - 1]) * 100) }}% of previous`}
               </span>
             )}
           </div>
@@ -188,12 +194,14 @@ export function FunnelChart({ d, unit }: { d: Normalized; unit?: string }) {
 // ── Treemap ─────────────────────────────────────────────────────────────────
 
 export function TreemapChart({ data, unit }: { data: unknown; unit?: string }) {
+  const gt = useGT();
+  const other = gt({ context: "everything else in a list or chart" })`Other`;
   const [ref, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
   const H = 280;
 
-  const model = useMemo(() => {
-    const groups = slotter();
+  const model = (() => {
+    const groups = slotter(other);
     const items = rowsOf(data)
       .map((r) => ({
         label: String(r.label ?? r.name ?? ""),
@@ -202,9 +210,9 @@ export function TreemapChart({ data, unit }: { data: unknown; unit?: string }) {
       }))
       .filter((it) => it.value > 0);
     return { items, groups: groups.names, total: items.reduce((a, it) => a + it.value, 0) };
-  }, [data]);
+  })();
 
-  const cells = useMemo(() => {
+  const cells = (() => {
     const { items, groups } = model;
     const frame = { x: 0, y: 0, w: width, h: H };
     if (!width) return [];
@@ -227,7 +235,7 @@ export function TreemapChart({ data, unit }: { data: unknown; unit?: string }) {
       ).forEach((b, k) => (out[members[k].i] = b));
     });
     return out;
-  }, [model, width]);
+  })();
 
   if (!model.items.length) return <div className="g-skeleton" style={{ height: 120 }} />;
   const shown = hover != null ? model.items[hover] : null;
@@ -247,6 +255,7 @@ export function TreemapChart({ data, unit }: { data: unknown; unit?: string }) {
           return (
             // Cells are inset by 1px each, which leaves a 2px gap in the surface colour between neighbours.
             <div
+              // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
               key={i}
               className={`g-treemap-cell${hover === i ? " is-hover" : ""}`}
               style={{
@@ -274,11 +283,26 @@ export function TreemapChart({ data, unit }: { data: unknown; unit?: string }) {
               : ""}
             {shown.label}
             <b>{withUnit(shown.value, unit)}</b>
-            <span className="g-foot-extra">{fmt((shown.value / model.total) * 100)}% of total</span>
+            <span className="g-foot-extra">
+              {gt`${{ percent: fmt((shown.value / model.total) * 100) }}% of total`}
+            </span>
           </span>
         ) : (
           <span>
-            {model.items.length} items · total <b>{withUnit(model.total, unit)}</b>
+            {gt`${plural(
+              { count: model.items.length },
+              {
+                one: part`${{ count: model.items.length }} item`,
+                other: part`${{ count: model.items.length }} items`,
+              },
+            )}`}{" "}
+            ·{" "}
+            <T context="sum of a chart, after the number of items">
+              total{" "}
+              <b>
+                <Var>{withUnit(model.total, unit)}</Var>
+              </b>
+            </T>
           </span>
         )}
       </div>
@@ -289,25 +313,20 @@ export function TreemapChart({ data, unit }: { data: unknown; unit?: string }) {
 // ── Sankey ──────────────────────────────────────────────────────────────────
 
 export function SankeyChart({ data, unit }: { data: unknown; unit?: string }) {
+  const gt = useGT();
   const [ref, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<{ link?: number; node?: string } | null>(null);
 
-  const links = useMemo(
-    () =>
-      rowsOf(data)
-        .filter(
-          (r) => (r.from ?? r.source) != null && (r.to ?? r.target) != null && r.value != null,
-        )
-        .map((r) => ({
-          from: String(r.from ?? r.source),
-          to: String(r.to ?? r.target),
-          value: toNumber(r.value),
-        })),
-    [data],
-  );
+  const links = rowsOf(data)
+    .filter((r) => (r.from ?? r.source) != null && (r.to ?? r.target) != null && r.value != null)
+    .map((r) => ({
+      from: String(r.from ?? r.source),
+      to: String(r.to ?? r.target),
+      value: toNumber(r.value),
+    }));
   const names = new Set(links.flatMap((l) => [l.from, l.to]));
   const H = Math.min(Math.max(names.size * 30, 200), 380);
-  const layout = useMemo(() => layoutSankey(links, width, H - 8), [links, width, H]);
+  const layout = layoutSankey(links, width, H - 8);
 
   if (!links.length) return <div className="g-skeleton" style={{ height: 120 }} />;
   const lastColumn = Math.max(0, ...layout.nodes.map((n) => n.column));
@@ -374,7 +393,7 @@ export function SankeyChart({ data, unit }: { data: unknown; unit?: string }) {
             {shownLink.from.id} → {shownLink.to.id}
             <b>{withUnit(shownLink.value, unit)}</b>
             <span className="g-foot-extra">
-              {fmt((shownLink.value / (shownLink.from.value || 1)) * 100)}% of {shownLink.from.id}
+              {gt`${{ percent: fmt((shownLink.value / (shownLink.from.value || 1)) * 100) }}% of ${{ stage: shownLink.from.id }}`}
             </span>
           </span>
         ) : shownNode ? (
@@ -383,7 +402,9 @@ export function SankeyChart({ data, unit }: { data: unknown; unit?: string }) {
             <b>{withUnit(shownNode.value, unit)}</b>
           </span>
         ) : (
-          <span>Width is volume. Hover a band or a stage for its figure.</span>
+          <span>
+            <T>Width is volume. Hover a band or a stage for its figure.</T>
+          </span>
         )}
       </div>
     </>
@@ -394,10 +415,13 @@ export function SankeyChart({ data, unit }: { data: unknown; unit?: string }) {
 
 const DAY = 864e5;
 const MAX_WEEKS = 53;
+const weekday = (t: number) =>
+  new Date(t).toLocaleDateString(undefined, { weekday: "short", timeZone: "UTC" });
 
 export function CalendarChart({ data, unit }: { data: unknown; unit?: string }) {
+  const gt = useGT();
   const [hover, setHover] = useState<number | null>(null);
-  const model = useMemo(() => {
+  const model = (() => {
     const byDay = new Map<number, number>();
     for (const r of rowsOf(data)) {
       const t = Date.parse(String(r.date ?? r.x ?? r.label ?? ""));
@@ -414,7 +438,7 @@ export function CalendarChart({ data, unit }: { data: unknown; unit?: string }) 
     const weeks = Math.round((monday(last) - start) / (7 * DAY)) + 1;
     const values = [...byDay].filter(([t]) => t >= first).map(([, v]) => v);
     return { byDay, first, last, start, weeks, min: Math.min(...values), max: Math.max(...values) };
-  }, [data]);
+  })();
 
   if (!model) return <div className="g-skeleton" style={{ height: 120 }} />;
   const { byDay, first, last, start, weeks, min, max } = model;
@@ -433,13 +457,14 @@ export function CalendarChart({ data, unit }: { data: unknown; unit?: string }) 
       <div className="g-cal-scroll">
         <div className="g-cal" onMouseLeave={() => setHover(null)}>
           <div className="g-cal-days">
-            {["Mon", "", "Wed", "", "Fri", "", ""].map((d, i) => (
-              <span key={i}>{d}</span>
+            {Array.from({ length: 7 }, (_, i) => (
+              <span key={i}>{i % 2 === 0 && i < 6 ? weekday(start + i * DAY) : ""}</span>
             ))}
           </div>
           <div>
             <div className="g-cal-months" style={{ gridTemplateColumns: `repeat(${weeks}, 12px)` }}>
               {months.map((m, i) => (
+                // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
                 <span key={i}>{months[i + 1] ? "" : m}</span>
               ))}
             </div>
@@ -471,7 +496,7 @@ export function CalendarChart({ data, unit }: { data: unknown; unit?: string }) 
               year: "numeric",
               timeZone: "UTC",
             })}
-            <b>{hv == null ? "no data" : withUnit(hv, unit)}</b>
+            <b>{hv == null ? gt`no data` : withUnit(hv, unit)}</b>
           </span>
         ) : (
           <span className="g-heat-scale">
@@ -487,11 +512,11 @@ export function CalendarChart({ data, unit }: { data: unknown; unit?: string }) 
 
 // ── Histogram ───────────────────────────────────────────────────────────────
 
-/** Bins raw values into equal, round-numbered ranges. Returns the bins as a one-series dataset plus a summary. */
+/** Bins raw values into equal, round-numbered ranges. Returns the bins as a one-series dataset plus the figures for a summary. */
 export function histogram(
   data: unknown,
   binsProp: unknown,
-): { d: Normalized; summary: string } | null {
+): { d: Normalized; count: number; median: string; low: string; high: string } | null {
   const values = (Array.isArray(data) ? data : [])
     .map((v) => (v && typeof v === "object" ? (v as Record<string, unknown>).value : v))
     .filter((v) => v != null && v !== "")
@@ -520,6 +545,9 @@ export function histogram(
       labels: counts.map((_, i) => `${fmt(edges[i])}–${fmt(edges[i + 1])}`),
       series: [{ name: "count", values: counts }],
     },
-    summary: `${values.length} values · median ${fmt(median)} · range ${fmt(lo)}–${fmt(hi)}`,
+    count: values.length,
+    median: fmt(median),
+    low: fmt(lo),
+    high: fmt(hi),
   };
 }

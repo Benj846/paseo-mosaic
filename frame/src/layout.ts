@@ -17,13 +17,8 @@ export interface Box extends Pt {
 
 // ── Layered graph layout ────────────────────────────────────────────────────
 //
-// The classic layered ("Sugiyama") pipeline, kept small:
-//   1. reverse the edges that close a cycle, so the rest is a DAG
-//   2. give each node a rank by longest path
-//   3. thread edges that span several ranks through invisible waypoints
-//   4. order each rank to reduce crossings (barycentre sweeps, best kept)
-//   5. place nodes along each rank, pulling them towards their neighbours
-//   6. route each edge from border to border through its waypoints
+// The layered ("Sugiyama") pipeline: break cycles, rank by longest path, add waypoints, order the
+// ranks to reduce crossings, place nodes near their neighbours, route each edge border to border.
 
 export interface GraphNode {
   id: string;

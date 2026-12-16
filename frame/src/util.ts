@@ -53,7 +53,7 @@ export function grouped(n: number, decimals?: number): string {
 
 /** An amount of money: $1,234 or 1,234 SEK. */
 export function money(n: number, currency = "$", decimals?: number): string {
-  if (!Number.isFinite(n)) return "—";
+  if (!Number.isFinite(n)) return "-";
   const d = decimals ?? (Number.isInteger(n) || Math.abs(n) >= 1000 ? 0 : 2);
   const digits = Math.abs(n).toLocaleString("en-US", {
     minimumFractionDigits: d,
@@ -65,7 +65,7 @@ export function money(n: number, currency = "$", decimals?: number): string {
 
 /** A number with its unit: $1,200, 4.5%, 30 years. */
 export function quantity(n: number, unit?: string, decimals?: number): string {
-  if (!Number.isFinite(n)) return "—";
+  if (!Number.isFinite(n)) return "-";
   if (isCurrency(unit)) return money(n, unit, decimals);
   const text = `${n < 0 ? "−" : ""}${grouped(n, decimals)}`;
   return !unit ? text : /^[%°]/.test(unit) ? `${text}${unit}` : `${text} ${unit}`;

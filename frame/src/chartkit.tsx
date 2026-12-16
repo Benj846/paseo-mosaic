@@ -2,6 +2,7 @@
 /** Helpers shared by every chart and diagram: number formatting, axis ticks, the series colour slots, width measurement. */
 
 import { useLayoutEffect, useRef, useState } from "react";
+import { observeResize } from "../lib/observeResize.ts";
 
 export const MAX_SERIES = 8;
 export const seriesColor = (i: number) => `var(--series-${(i % MAX_SERIES) + 1})`;
@@ -82,13 +83,12 @@ export function Legend({ names }: { names: string[] }) {
 export function useWidth<T extends HTMLElement>() {
   const ref = useRef<T>(null);
   const [width, setWidth] = useState(0);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- follows the size of a DOM node while mounted
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
     setWidth(el.clientWidth);
-    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
-    ro.observe(el);
-    return () => ro.disconnect();
+    return observeResize(el, () => setWidth(el.clientWidth));
   }, []);
   return [ref, width] as const;
 }
@@ -101,9 +101,9 @@ export const rowsOf = (data: unknown): Record<string, unknown>[] =>
 
 /**
  * Assigns each distinct name a categorical slot in order of first appearance.
- * A ninth name is never a generated hue: it shares the last slot, relabelled "Other".
+ * A ninth name is never a generated hue: it shares the last slot, relabelled `other`.
  */
-export function slotter() {
+export function slotter(other: string) {
   const names: string[] = [];
   return {
     names,
@@ -112,7 +112,7 @@ export function slotter() {
       let i = names.indexOf(key);
       if (i !== -1) return i;
       if (names.length >= MAX_SERIES) {
-        names[MAX_SERIES - 1] = "Other";
+        names[MAX_SERIES - 1] = other;
         return MAX_SERIES - 1;
       }
       i = names.push(key) - 1;

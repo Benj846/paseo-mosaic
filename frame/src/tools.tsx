@@ -5,7 +5,8 @@
  * own state; only the buttons that say so send anything back to the agent.
  */
 
-import { useEffect, useMemo, useState } from "react";
+import { T, useGT } from "gt-react";
+import { useEffect, useState } from "react";
 import type { ElementNode } from "./parser.ts";
 import { useGenUI } from "./context.tsx";
 import { compile, type Vars } from "./formula.ts";
@@ -16,30 +17,26 @@ import { flag, list, num, opt, quantity, records, str } from "./util.ts";
 // ── Calculator ──────────────────────────────────────────────────────────────
 
 export function Calculator({ node }: { node: ElementNode }) {
+  const gt = useGT();
   const { send, disabled } = useGenUI();
   const inputs = records(node.props.inputs).filter((f) => opt(f.name));
   const outputs = records(node.props.outputs);
+  const defaultOf = (f: Record<string, unknown>) =>
+    num(f.value) ?? num(f.default) ?? num(list(f.options)[0]) ?? num(f.min) ?? 0;
   const [edited, setEdited] = usePersisted<Vars>(
     idOf(node.props),
     "Calculator",
     {},
     (raw) => asRecord(raw) as Vars | undefined,
     (v) =>
-      // oxlint-disable-next-line react/immutability -- forward reference inside a function that runs after render
       `${str(node.props.title) || "calculator"}: ${inputs.map((f) => `${str(f.label, str(f.name))}=${quantity(v[str(f.name)] ?? defaultOf(f), opt(f.unit))}`).join(", ")}`,
   );
   const [sent, setSent] = useState(false);
 
-  const defaultOf = (f: Record<string, unknown>) =>
-    num(f.value) ?? num(f.default) ?? num(list(f.options)[0]) ?? num(f.min) ?? 0;
   const valueOf = (f: Record<string, unknown>) => edited[str(f.name)] ?? defaultOf(f);
   const set = (name: string, v: number) => setEdited({ ...edited, [name]: v });
 
-  // Formulas are compiled once per distinct text, not on every slider move.
-  const formulas = outputs.map((o) => str(o.formula));
-  const key = formulas.join("\n");
-  // oxlint-disable-next-line react/memo-dependencies, t3code/no-manual-memo -- kept as written: it runs per streamed token and was checked in the app; the key stands for the list it is built from; the theme comes from the document
-  const compiled = useMemo(() => formulas.map((f) => compile(f)), [key]);
+  const compiled = outputs.map((o) => compile(str(o.formula)));
 
   const vars: Vars = {};
   for (const f of inputs) vars[str(f.name)] = valueOf(f);
@@ -167,12 +164,12 @@ export function Calculator({ node }: { node: ElementNode }) {
                 send(`${message}\n\n${lines.join("\n")}`);
               }}
             >
-              {sent ? "Sent" : str(node.props.submit, "Use these numbers")}
+              {sent ? gt`Sent` : str(node.props.submit, gt`Use these numbers`)}
             </button>
           )}
           {changed && !sent && (
             <button type="button" className="g-btn g-btn-ghost" onClick={() => setEdited({})}>
-              Reset
+              <T context="verb, back to the starting values">Reset</T>
             </button>
           )}
         </div>
@@ -211,6 +208,7 @@ function questionsOf(v: unknown): Question[] {
 }
 
 export function Quiz({ node }: { node: ElementNode }) {
+  const gt = useGT();
   const { send, disabled } = useGenUI();
   const questions = questionsOf(node.props.questions);
   const [picks, setPicks] = useState<number[]>([]);
@@ -224,7 +222,7 @@ export function Quiz({ node }: { node: ElementNode }) {
   const score = questions.reduce((n, q, i) => n + Number(picks[i] === q.answer), 0);
   const head = (right: string) => (
     <div className="g-quiz-head">
-      <span className="g-card-title">{title ? <Inline text={title} /> : "Quiz"}</span>
+      <span className="g-card-title">{title ? <Inline text={title} /> : gt`Quiz`}</span>
       <span className="g-quiz-count">{right}</span>
     </div>
   );
@@ -235,13 +233,15 @@ export function Quiz({ node }: { node: ElementNode }) {
       .filter((m) => m.pick !== m.q.answer);
     return (
       <div className="g-card g-quiz">
-        {head("Finished")}
+        {head(gt({ context: "the quiz is over" })`Finished`)}
         <div className="g-quiz-score">
-          <b>
-            {score} of {questions.length}
-          </b>
+          <b>{gt`${{ score }} of ${{ total: questions.length }}`}</b>
           <span>
-            {score === questions.length ? "All correct." : `${missed.length} to go over.`}
+            {score === questions.length
+              ? gt`All correct.`
+              : gt({
+                  context: "questions answered wrong",
+                })`${{ count: missed.length }} to go over.`}
           </span>
         </div>
         {missed.length > 0 && (
@@ -276,7 +276,7 @@ export function Quiz({ node }: { node: ElementNode }) {
                 );
               }}
             >
-              {sent ? "Sent" : "Go over what I missed"}
+              {sent ? gt`Sent` : gt`Go over what I missed`}
             </button>
           )}
           <button
@@ -287,7 +287,7 @@ export function Quiz({ node }: { node: ElementNode }) {
               setAt(0);
             }}
           >
-            Try again
+            <T>Try again</T>
           </button>
         </div>
       </div>
@@ -300,7 +300,7 @@ export function Quiz({ node }: { node: ElementNode }) {
   const answered = pick != null;
   return (
     <div className="g-card g-quiz">
-      {head(`Question ${i + 1} of ${questions.length}`)}
+      {head(gt`Question ${{ number: i + 1 }} of ${{ total: questions.length }}`)}
       <div className="g-quiz-track" aria-hidden>
         {questions.map((x, k) => (
           <i
@@ -357,7 +357,7 @@ export function Quiz({ node }: { node: ElementNode }) {
       </div>
       {answered && (
         <div className={`g-quiz-verdict ${pick === q.answer ? "is-right" : "is-wrong"}`}>
-          <b>{pick === q.answer ? "Correct." : "Not quite."}</b> <Inline text={q.explain} />
+          <b>{pick === q.answer ? gt`Correct.` : gt`Not quite.`}</b> <Inline text={q.explain} />
         </div>
       )}
       <div className="g-actions g-actions-end">
@@ -367,7 +367,9 @@ export function Quiz({ node }: { node: ElementNode }) {
           disabled={!answered || (node.streaming && i === questions.length - 1)}
           onClick={() => setAt(i + 1)}
         >
-          {i === questions.length - 1 && !node.streaming ? "See my score" : "Next"}
+          {i === questions.length - 1 && !node.streaming
+            ? gt`See my score`
+            : gt({ context: "next question" })`Next`}
         </button>
       </div>
     </div>
@@ -377,6 +379,7 @@ export function Quiz({ node }: { node: ElementNode }) {
 // ── Flashcards ──────────────────────────────────────────────────────────────
 
 export function Flashcards({ node }: { node: ElementNode }) {
+  const gt = useGT();
   const cards = records(node.props.cards).filter((c) => c.front != null && c.back != null);
   const [order, setOrder] = useState<number[]>([]);
   const [known, setKnown] = useState<Set<number>>(new Set());
@@ -401,9 +404,9 @@ export function Flashcards({ node }: { node: ElementNode }) {
   return (
     <div className="g-card g-cards">
       <div className="g-quiz-head">
-        <span className="g-card-title">{title ? <Inline text={title} /> : "Flashcards"}</span>
+        <span className="g-card-title">{title ? <Inline text={title} /> : gt`Flashcards`}</span>
         <span className="g-quiz-count">
-          {learned} of {cards.length} learned
+          {gt`${{ learned }} of ${{ total: cards.length }} learned`}
         </span>
       </div>
       <div
@@ -412,13 +415,13 @@ export function Flashcards({ node }: { node: ElementNode }) {
         aria-valuemin={0}
         aria-valuemax={cards.length}
         aria-valuenow={learned}
-        aria-label="Cards learned"
+        aria-label={gt`Cards learned`}
       >
         <div style={{ width: `${(learned / cards.length) * 100}%` }} />
       </div>
       {current == null ? (
         <div className="g-cards-done">
-          <b>All {cards.length} learned.</b>
+          <b>{gt({ context: "flashcards" })`All ${{ count: cards.length }} learned.`}</b>
           <button
             type="button"
             className="g-btn g-btn-secondary"
@@ -427,7 +430,7 @@ export function Flashcards({ node }: { node: ElementNode }) {
               go([]);
             }}
           >
-            Start over
+            <T>Start over</T>
           </button>
         </div>
       ) : (
@@ -438,17 +441,21 @@ export function Flashcards({ node }: { node: ElementNode }) {
             aria-live="polite"
             onClick={() => setFlipped((f) => !f)}
           >
-            <span className="g-cards-side">{flipped ? "Answer" : "Question"}</span>
+            <span className="g-cards-side">
+              {flipped
+                ? gt({ context: "back of a flashcard" })`Answer`
+                : gt({ context: "front of a flashcard" })`Question`}
+            </span>
             <span className="g-cards-text">
               <Inline text={flipped ? cards[current].back : cards[current].front} />
             </span>
             {!flipped && cards[current].hint != null && (
               <span className="g-cards-hint">
-                Hint: <Inline text={cards[current].hint} />
+                <T>Hint:</T> <Inline text={cards[current].hint} />
               </span>
             )}
             <span className="g-cards-tap">
-              {flipped ? "Click to see the question again" : "Click to show the answer"}
+              {flipped ? gt`Click to see the question again` : gt`Click to show the answer`}
             </span>
           </button>
           <div className="g-actions g-actions-between">
@@ -465,7 +472,7 @@ export function Flashcards({ node }: { node: ElementNode }) {
                 go(mixed);
               }}
             >
-              Shuffle
+              <T>Shuffle</T>
             </button>
             <span className="g-actions">
               <button
@@ -474,14 +481,14 @@ export function Flashcards({ node }: { node: ElementNode }) {
                 disabled={queue.length < 2}
                 onClick={() => go([...queue.slice(1), current])}
               >
-                Again later
+                <T context="put this flashcard back in the pile">Again later</T>
               </button>
               <button
                 type="button"
                 className="g-btn g-btn-primary"
                 onClick={() => go(queue.slice(1), current)}
               >
-                Got it
+                <T context="I know this flashcard">Got it</T>
               </button>
             </span>
           </div>
@@ -572,6 +579,7 @@ export function secondsOf(minutes: unknown, seconds?: unknown): number {
 }
 
 export function Timer({ node }: { node: ElementNode }) {
+  const gt = useGT();
   const total = secondsOf(node.props.minutes, node.props.seconds);
   const t = useCountdown(total);
   const R = 30;
@@ -597,7 +605,7 @@ export function Timer({ node }: { node: ElementNode }) {
           </div>
         )}
         <div className="g-timer-time" role="timer" aria-live="off">
-          {t.done ? "Time’s up" : clock(t.left)}
+          {t.done ? gt`Time’s up` : clock(t.left)}
         </div>
       </div>
       <div className="g-actions">
@@ -608,12 +616,16 @@ export function Timer({ node }: { node: ElementNode }) {
             disabled={total <= 0}
             onClick={t.running ? t.pause : t.start}
           >
-            {t.running ? "Pause" : t.started ? "Resume" : "Start"}
+            {t.running
+              ? gt({ context: "verb, pauses a timer" })`Pause`
+              : t.started
+                ? gt({ context: "verb, resumes a timer" })`Resume`
+                : gt({ context: "verb, starts a timer" })`Start`}
           </button>
         )}
         {t.started && (
           <button type="button" className="g-btn g-btn-secondary" onClick={t.reset}>
-            Reset
+            <T context="verb, resets a timer">Reset</T>
           </button>
         )}
       </div>
@@ -623,6 +635,7 @@ export function Timer({ node }: { node: ElementNode }) {
 
 /** The compact timer inside a recipe step. */
 export function StepTimer({ minutes }: { minutes: unknown }) {
+  const gt = useGT();
   const total = secondsOf(minutes);
   const t = useCountdown(total);
   if (total <= 0) return null;
@@ -631,10 +644,12 @@ export function StepTimer({ minutes }: { minutes: unknown }) {
       <button
         type="button"
         onClick={t.done ? t.reset : t.running ? t.pause : t.start}
-        aria-label={t.done ? "Reset timer" : t.running ? "Pause timer" : "Start timer"}
+        aria-label={t.done ? gt`Reset timer` : t.running ? gt`Pause timer` : gt`Start timer`}
       >
         <span aria-hidden>{t.done ? "✓" : t.running ? "❚❚" : "▶"}</span>
-        <span role="timer">{t.done ? "Done" : clock(t.left)}</span>
+        <span role="timer">
+          {t.done ? gt({ context: "a timer has run out" })`Done` : clock(t.left)}
+        </span>
       </button>
     </span>
   );

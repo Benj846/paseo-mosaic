@@ -74,21 +74,34 @@ export interface GenUIResponse {
 
 const MAX_TEMPLATE = 40_000;
 
-/** Why a proposed component cannot be added, or null when it can. */
-export function checkComponent(def: CustomComponent): string | null {
-  if (!/^[A-Z][A-Za-z0-9]{2,31}$/.test(def.name))
-    return "The name must be PascalCase letters and digits, 3 to 32 characters.";
-  if (CATALOG_NAMES.has(def.name))
-    return `${def.name} is a built-in component. It needs another name.`;
-  if (!def.brief.trim() || def.brief.length > 300)
-    return "The brief must say when to use it, in at most 300 characters.";
-  if (def.props.length > 400) return "The prop list is too long.";
-  if (!def.template.trim()) return "The template is empty.";
-  if (def.template.length > MAX_TEMPLATE)
-    return `The template is longer than ${MAX_TEMPLATE} characters.`;
-  if (/<\s*(iframe|object|embed|base|meta\s+http-equiv)/i.test(def.template))
-    return "The template may not embed other pages or change the frame.";
+export type ComponentProblem = "name" | "taken" | "brief" | "props" | "empty" | "long" | "embed";
+
+/** Why a proposed component cannot be added, or null when it can. The web app has its own, translated text for each. */
+export function componentProblem(def: CustomComponent): ComponentProblem | null {
+  if (!/^[A-Z][A-Za-z0-9]{2,31}$/.test(def.name)) return "name";
+  if (CATALOG_NAMES.has(def.name)) return "taken";
+  if (!def.brief.trim() || def.brief.length > 300) return "brief";
+  if (def.props.length > 400) return "props";
+  if (!def.template.trim()) return "empty";
+  if (def.template.length > MAX_TEMPLATE) return "long";
+  if (/<\s*(iframe|object|embed|base|meta\s+http-equiv)/i.test(def.template)) return "embed";
   return null;
+}
+
+const PROBLEM_TEXT: Record<ComponentProblem, string> = {
+  name: "The name must be PascalCase letters and digits, 3 to 32 characters.",
+  taken: "This is the name of a built-in component. It needs another name.",
+  brief: "The brief must say when to use it, in at most 300 characters.",
+  props: "The prop list is too long.",
+  empty: "The template is empty.",
+  long: "The template is too long.",
+  embed: "The template may not embed other pages or change the frame.",
+};
+
+/** The same reason in English, for the server's answers. */
+export function checkComponent(def: CustomComponent): string | null {
+  const problem = componentProblem(def);
+  return problem && PROBLEM_TEXT[problem];
 }
 
 /** A proposed body as HTML: models also wrap it in a Canvas tag or a fence, or write only the script. */

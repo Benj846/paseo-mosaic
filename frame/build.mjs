@@ -17,6 +17,9 @@ const out = await build({
   jsx: "automatic",
   define: { "process.env.NODE_ENV": '"production"' },
   loader: { ".css": "css" },
+  // The widgets take their strings from gt-react, as in the fork. This page has one language, so
+  // src/gt.tsx answers with the English text instead (see there).
+  alias: { "gt-react": join(here, "src/gt.tsx") },
   legalComments: "none",
 });
 const js = out.outputFiles.find((f) => f.path.endsWith(".js")).text;

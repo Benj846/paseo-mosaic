@@ -4,8 +4,12 @@
  * Canvas frames keep working; what needs the app (sending a message, switching a tab) does nothing.
  */
 
-export const EXPORT_NOTICE =
-  "This file is a snapshot of a reply. It can contain file paths, code or data from your project: check it before you share it.";
+import { msg } from "gt-react";
+import { getActiveLocale, m } from "./messages.ts";
+
+export const EXPORT_NOTICE = msg(
+  "This file is a snapshot of a reply. It can contain file paths, code or data from your project: check it before you share it.",
+);
 
 const escapeHtml = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -39,7 +43,7 @@ const safeCss = (css: string) => css.replace(/<\/style/gi, "<\\/style");
 export function buildExport({ title, body, css, theme, date }: ExportParts): string {
   const attr = theme === "light" || theme === "dark" ? ` data-theme="${theme}"` : "";
   return `<!doctype html>
-<html lang="en"${attr}>
+<html lang="${escapeHtml(getActiveLocale())}"${attr}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -53,7 +57,7 @@ export function buildExport({ title, body, css, theme, date }: ExportParts): str
 <main class="export-page">
 <h1 class="export-title">${escapeHtml(title)}</h1>
 <div class="msg msg-assistant">${body}</div>
-<p class="export-foot">${escapeHtml(EXPORT_NOTICE)} Exported ${escapeHtml(date)}.</p>
+<p class="export-foot">${escapeHtml(m(EXPORT_NOTICE))} ${escapeHtml(m(msg`Exported ${{ date }}.`))}</p>
 </main>
 </body>
 </html>

@@ -1,5 +1,6 @@
 // @ts-nocheck -- ported from Mosaic, which is not built with noUncheckedIndexedAccess; strict typing is a follow-up.
-import { useMemo, useState } from "react";
+import { T, part, plural, useGT } from "gt-react";
+import { useState } from "react";
 import { Inline } from "./prose.tsx";
 import { safeSrc } from "./util.ts";
 
@@ -8,9 +9,9 @@ const isNumeric = (v: unknown) =>
   (typeof v === "string" && /^[-+]?[\d,.]+\s?(%|[a-zA-Zµ]{1,4})?$/.test(v.trim()) && /\d/.test(v));
 
 function Cell({ value }: { value: unknown }) {
-  if (value == null || value === "") return <span className="g-faint">—</span>;
+  if (value == null || value === "") return <span className="g-faint">-</span>;
   if (typeof value === "boolean")
-    return <span className={value ? "g-tone-success" : "g-faint"}>{value ? "✓" : "—"}</span>;
+    return <span className={value ? "g-tone-success" : "g-faint"}>{value ? "✓" : "-"}</span>;
   if (typeof value === "object") {
     const v = value as { text?: unknown; tone?: unknown; image?: unknown; alt?: unknown };
     if (v.image != null) {
@@ -26,7 +27,7 @@ function Cell({ value }: { value: unknown }) {
           {v.text != null && <small>{String(v.text)}</small>}
         </span>
       ) : (
-        <span className="g-faint">—</span>
+        <span className="g-faint">-</span>
       );
     }
     if (v.text != null)
@@ -77,19 +78,16 @@ export function TableView({
   searchable = false,
   pageSize,
 }: TableProps) {
+  const gt = useGT();
   const [sort, setSort] = useState<{ col: number; dir: 1 | -1 } | null>(null);
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(0);
-  const body = useMemo(
-    () =>
-      rows.map((r) =>
-        Array.isArray(r)
-          ? r
-          : r && typeof r === "object"
-            ? columns.map((c) => (r as Record<string, unknown>)[String(c)])
-            : [r],
-      ),
-    [rows, columns],
+  const body = rows.map((r) =>
+    Array.isArray(r)
+      ? r
+      : r && typeof r === "object"
+        ? columns.map((c) => (r as Record<string, unknown>)[String(c)])
+        : [r],
   );
   const width = Math.max(columns.length, ...body.map((r) => r.length), 1);
   // Right-align a column when every filled cell in it reads as a number.
@@ -98,20 +96,18 @@ export function TableView({
     return cells.length > 0 && cells.every(isNumeric);
   });
   // Column alignment is decided on all rows, so it does not shift as the reader filters.
-  const matching = useMemo(() => {
+  const matching = (() => {
     const q = query.trim().toLowerCase();
     return q ? body.filter((r) => r.some((c) => cellText(c).toLowerCase().includes(q))) : body;
-  }, [body, query]);
-  const ordered = useMemo(() => {
+  })();
+  const ordered = (() => {
     if (!sort) return matching;
     const isNum = numeric[sort.col];
     return matching
       .map((r, i) => ({ r, i, k: sortKey(r[sort.col], isNum) }))
       .sort((a, b) => (a.k < b.k ? -sort.dir : a.k > b.k ? sort.dir : a.i - b.i))
       .map((x) => x.r);
-    // `numeric` is derived from `body`, so `body` covers it.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [matching, sort]);
+  })();
 
   // First click sorts ascending (descending for numbers, where "largest first" is the usual question), then flips, then clears.
   const cycle = (col: number) =>
@@ -132,15 +128,23 @@ export function TableView({
           <input
             type="search"
             value={query}
-            placeholder="Filter rows"
-            aria-label="Filter rows"
+            placeholder={gt`Filter rows`}
+            aria-label={gt`Filter rows`}
             onChange={(e) => {
               setQuery(e.target.value);
               setPage(0);
             }}
           />
           <span>
-            {query.trim() ? `${matching.length} of ${body.length}` : `${body.length} rows`}
+            {query.trim()
+              ? gt`${{ shown: matching.length }} of ${{ total: body.length }}`
+              : gt`${plural(
+                  { count: body.length },
+                  {
+                    one: part`${{ count: body.length }} row`,
+                    other: part`${{ count: body.length }} rows`,
+                  },
+                )}`}
           </span>
         </div>
       )}
@@ -151,6 +155,7 @@ export function TableView({
               <tr>
                 {columns.map((c, i) => (
                   <th
+                    // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
                     key={i}
                     className={numeric[i] ? "num" : undefined}
                     aria-sort={
@@ -174,6 +179,7 @@ export function TableView({
           )}
           <tbody>
             {visible.map((r, i) => (
+              // oxlint-disable-next-line react/no-array-index-key -- rows of a reply have no id and keep their order
               <tr key={i}>
                 {Array.from({ length: width }, (_, c) => (
                   <td key={c} className={numeric[c] ? "num" : undefined}>
@@ -185,7 +191,7 @@ export function TableView({
             {visible.length === 0 && (
               <tr>
                 <td colSpan={width} className="g-table-none">
-                  No rows match
+                  <T>No rows match</T>
                 </td>
               </tr>
             )}
@@ -195,8 +201,7 @@ export function TableView({
       {pageSize != null && ordered.length > pageSize && (
         <div className="g-table-pager">
           <span>
-            {current * pageSize + 1}–{Math.min((current + 1) * pageSize, ordered.length)} of{" "}
-            {ordered.length}
+            {gt`${{ from: current * pageSize + 1 }}–${{ to: Math.min((current + 1) * pageSize, ordered.length) }} of ${{ total: ordered.length }}`}
           </span>
           <button
             type="button"
@@ -204,7 +209,7 @@ export function TableView({
             disabled={current === 0}
             onClick={() => setPage(current - 1)}
           >
-            Previous
+            <T context="previous page of a table">Previous</T>
           </button>
           <button
             type="button"
@@ -212,7 +217,7 @@ export function TableView({
             disabled={current >= pages - 1}
             onClick={() => setPage(current + 1)}
           >
-            Next
+            <T context="next page of a table">Next</T>
           </button>
         </div>
       )}
